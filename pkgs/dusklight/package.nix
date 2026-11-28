@@ -31,7 +31,6 @@
   fmt,
   freetype,
   zstd,
-  xxhash,
   nlohmann_json,
   nix-update-script,
   # Options
@@ -114,6 +113,13 @@
   picosha2-src = fetchzip {
     url = picosha2Url;
     hash = "sha256-3psCzbrwR+vO9TyTKOx+gEaWuHDx6pSgLOQ3DqrJsnI=";
+  };
+
+  xxhashUrl = "https://github.com/Cyan4973/xxHash/archive/refs/tags/v0.8.3.tar.gz";
+
+  xxhash-src = fetchzip {
+    url = xxhashUrl;
+    hash = "sha256-h6kohM+NxvQ89R9NEXZcYBG2wPOuB4mcyPfofKrx9wQ=";
   };
 
   sqliteUrl = "https://sqlite.org/2026/sqlite-amalgamation-3510300.zip";
@@ -243,6 +249,8 @@ in
         "https://github.com/okdshin/PicoSHA2/"
       check_url tracy "${tracyUrl}" extern/aurora/extern/CMakeLists.txt \
         "https://github.com/wolfpld/tracy/archive/"
+      check_url xxhash "${xxhashUrl}" extern/aurora/extern/CMakeLists.txt \
+        "https://github.com/Cyan4973/xxHash/archive/"
 
       check_pin() {
         local name="$1" expected="$2" actual="$3"
@@ -338,7 +346,7 @@ in
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_MINIZ" "${miniz-src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_PICOSHA2" "${picosha2-src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_DAWN_PREBUILT" "${dawn-src}")
-        (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_XXHASH" "${xxhash.src}")
+        (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_XXHASH" "${xxhash-src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_FMT" "${fmt.src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_TRACY" "${tracy-src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_NOD_PREBUILT" "${nod-src}")
