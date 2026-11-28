@@ -394,8 +394,8 @@ _: [
 
       src = prevAttrs.src.override {
         tag = null;
-        rev = "3af540bc225d403b3a1239f15cf37ab69089aa65";
-        hash = "sha256-YB3OStgg+0XB1NfXiuGYFY2juMCdaHiUzXQnJHiKQFU=";
+        rev = "62434bde858c385dcae1d00661f02395509b4039";
+        hash = "sha256-iDGXB8SvKh65sODh44skRomkKWr9Geqdxzh6ywpE5tE=";
 
         postCheckout = ''
           cd "$out"
