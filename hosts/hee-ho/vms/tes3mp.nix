@@ -6,6 +6,7 @@
     memory = 1024;
     ports.udp = [25565];
     egress = "none";
+    autostart = true;
     oomScoreAdjust = 500;
     data = {
       dataset = "data/srv/tes3mp";
