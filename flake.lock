@@ -124,11 +124,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795857472,
-        "narHash": "sha256-P8aSpyW14B9woIJbuNVmIi87FrP63pz/tvAqBOtcwkY=",
+        "lastModified": 1795887460,
+        "narHash": "sha256-Bof0B8qRQktFDNxRFlfH1fi8CkpZfsWMOTsaNTDONyM=",
         "owner": "Sirius902",
         "repo": "nixpkgs",
-        "rev": "b91e0f639f26b53a532f38f003c61471be2c424e",
+        "rev": "c599676a1d4654ca0a0e9f709a1acf98b1304254",
         "type": "github"
       },
       "original": {
