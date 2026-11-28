@@ -34,7 +34,7 @@ in
     src = fetchFromGitHub {
       owner = "FWGS";
       repo = "xash3d-fwgs";
-      rev = "b707fb6d30e1bb478f104480ed7b611a0b3fc614";
+      rev = "5d4065263c82dce890c4779005f71eadda33e8a3";
       hash = "sha256-ZeK6iVzcgZTAuVj0JAf25s8PXwcbKwrLP7XARiWuNZc=";
       postCheckout = ''
         cd $out/3rdparty
