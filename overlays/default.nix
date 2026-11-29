@@ -368,11 +368,11 @@ _: [
 
   (final: prev: {
     rpcs3 = prev.rpcs3.overrideAttrs (prevAttrs: {
-      version = "0.0.43-unstable-2026-11-28";
+      version = "0.0.43-unstable-2026-11-29";
       src = prevAttrs.src.override {
         tag = null;
-        rev = "6ecaa5607ad51159291a82ba78d54fae2fcb8f35";
-        hash = "sha256-vojwS/Pns1ov+NHD6rtOj+vcb7giQPgA3Rwp3lQgGmE=";
+        rev = "4421bdee3e4584e51d389183eb236b8090a1bcdf";
+        hash = "sha256-yoJitQJ1kDwxcwurPSjDhm3vkl//0Vpxh/cP4qCQjGY=";
       };
 
       passthru =
