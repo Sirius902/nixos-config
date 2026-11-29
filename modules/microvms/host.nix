@@ -69,6 +69,15 @@
     Group = "vm-${name}";
   };
 
+  # Each socket of a VM starts after one of its services, so after
+  # basic.target, which waits for sockets.target: the default
+  # Before=sockets.target would close an ordering cycle.
+  lateSocket = {
+    unitConfig.DefaultDependencies = false;
+    conflicts = ["shutdown.target"];
+    before = ["shutdown.target"];
+  };
+
   virtiofsdSandbox =
     sandbox
     // {
@@ -242,18 +251,21 @@
       };
     };
 
-    sockets."vm-${name}-fs-data" = {
-      description = "VM ${name}: virtiofs socket";
-      requires = ["vm-${name}-preflight.service"];
-      after = ["vm-${name}-preflight.service"] ++ partnerOrder name;
-      bindsTo = ["vm-${name}.service"];
-      socketConfig = {
-        ListenStream = "/run/vm/${name}/fs-data.sock";
-        SocketUser = "vm-${name}";
-        SocketMode = "0600";
-        RemoveOnStop = true;
-      };
-    };
+    sockets."vm-${name}-fs-data" = lib.mkMerge [
+      lateSocket
+      {
+        description = "VM ${name}: virtiofs socket";
+        requires = ["vm-${name}-preflight.service"];
+        after = ["vm-${name}-preflight.service"] ++ partnerOrder name;
+        bindsTo = ["vm-${name}.service"];
+        socketConfig = {
+          ListenStream = "/run/vm/${name}/fs-data.sock";
+          SocketUser = "vm-${name}";
+          SocketMode = "0600";
+          RemoveOnStop = true;
+        };
+      }
+    ];
 
     services."vm-${name}-fs-data" = {
       description = "VM ${name}: virtiofs server";
@@ -276,18 +288,21 @@
         };
     };
 
-    sockets."vm-${name}-fs-secrets" = lib.mkIf (hasSecrets name) {
-      description = "VM ${name}: virtiofs socket for its secrets";
-      requires = ["vm-${name}-preflight.service"];
-      after = ["vm-${name}-preflight.service"] ++ partnerOrder name;
-      bindsTo = ["vm-${name}.service"];
-      socketConfig = {
-        ListenStream = "/run/vm/${name}/fs-secrets.sock";
-        SocketUser = "vm-${name}";
-        SocketMode = "0600";
-        RemoveOnStop = true;
-      };
-    };
+    sockets."vm-${name}-fs-secrets" = lib.mkIf (hasSecrets name) (lib.mkMerge [
+      lateSocket
+      {
+        description = "VM ${name}: virtiofs socket for its secrets";
+        requires = ["vm-${name}-preflight.service"];
+        after = ["vm-${name}-preflight.service"] ++ partnerOrder name;
+        bindsTo = ["vm-${name}.service"];
+        socketConfig = {
+          ListenStream = "/run/vm/${name}/fs-secrets.sock";
+          SocketUser = "vm-${name}";
+          SocketMode = "0600";
+          RemoveOnStop = true;
+        };
+      }
+    ]);
 
     services."vm-${name}-fs-secrets" = lib.mkIf (hasSecrets name) {
       description = "VM ${name}: virtiofs server for its secrets";
@@ -396,18 +411,21 @@
 
     # cloud-hypervisor creates its sockets owner-only whatever the umask, so
     # vm-admin reaches the guest's vsock through this relay.
-    sockets."vm-${name}-vsock" = {
-      description = "VM ${name}: vsock for vm-admin";
-      bindsTo = ["vm-${name}.service"];
-      after = ["vm-${name}.service"];
-      socketConfig = {
-        ListenStream = "/run/vm/${name}/vsock.sock";
-        SocketGroup = "vm-admin";
-        SocketMode = "0660";
-        Accept = true;
-        RemoveOnStop = true;
-      };
-    };
+    sockets."vm-${name}-vsock" = lib.mkMerge [
+      lateSocket
+      {
+        description = "VM ${name}: vsock for vm-admin";
+        bindsTo = ["vm-${name}.service"];
+        after = ["vm-${name}.service"];
+        socketConfig = {
+          ListenStream = "/run/vm/${name}/vsock.sock";
+          SocketGroup = "vm-admin";
+          SocketMode = "0660";
+          Accept = true;
+          RemoveOnStop = true;
+        };
+      }
+    ];
 
     services."vm-${name}-vsock@" = {
       description = "VM ${name}: vsock connection";
