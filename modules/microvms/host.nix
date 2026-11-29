@@ -176,17 +176,24 @@
 
   preSnapshot = name: vm:
     pkgs.writeShellScript "vm-${name}-pre-snapshot" ''
-      if ! ${config.systemd.package}/bin/systemctl is-active --quiet vm-${name}.service; then
-        # Off: snapshot only if something changed since the last one.
-        written=$(${config.boot.zfs.package}/bin/zfs get -Hp -o value written ${lib.escapeShellArg vm.data.dataset}) || exit 1
-        if [ "$written" = 0 ]; then
-          echo "vm-${name}: off and unchanged since its last snapshot; skipping" >&2
-          exit 1
-        fi
-        exit 0
+      # Skip before quiescing: when this script fails, sanoid skips the
+      # post-snapshot script too, and with it the resume.
+      written=$(${config.boot.zfs.package}/bin/zfs get -Hp -o value written ${lib.escapeShellArg vm.data.dataset}) ||
+        echo "vm-${name}: can't tell whether the data changed; snapshotting anyway" >&2
+      if [ "$written" = 0 ]; then
+        echo "vm-${name}: unchanged since its last snapshot; skipping" >&2
+        exit 1
       fi
-      # A snapshot of a running server is crash-consistent even unquiesced.
-      ${vmControl} /run/vm/${name}/vsock.sock quiesce || echo "vm-${name}: quiesce failed; snapshotting anyway" >&2
+      if ${config.systemd.package}/bin/systemctl is-active --quiet vm-${name}.service; then
+        # Past script_timeout sanoid stops waiting for this script, which runs
+        # on, and never runs the post-snapshot one. A snapshot of a running
+        # server is crash-consistent even unquiesced.
+        if [ "$SECONDS" -lt ${toString (config.services.sanoid.templates.vm.script_timeout / 2)} ]; then
+          ${vmControl} /run/vm/${name}/vsock.sock quiesce || echo "vm-${name}: quiesce failed; snapshotting anyway" >&2
+        else
+          echo "vm-${name}: too late to quiesce; snapshotting unquiesced" >&2
+        fi
+      fi
     '';
 
   postSnapshot = name:
@@ -682,7 +689,6 @@ in {
         autosnap = true;
         autoprune = true;
         no_inconsistent_snapshot = true;
-        force_post_snapshot_script = true;
         script_timeout = 60;
       };
       datasets = lib.mapAttrs' (name: vm:

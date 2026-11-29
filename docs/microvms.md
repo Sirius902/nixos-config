@@ -133,9 +133,14 @@ needs `vm restart <name>`.
 
 ## Snapshots
 
-A VM with `data.snapshots = true` is snapshotted hourly: 48 hourly, 14 daily,
-4 weekly and 3 monthly are kept. While it runs, autosave pauses around each
-snapshot; while it's off, a dataset that hasn't changed isn't snapshotted.
+A VM with `data.snapshots = true` is snapshotted hourly, running or not,
+whenever its dataset changed since its last snapshot. Sanoid keeps 48 hourly,
+14 daily, 4 weekly and 3 monthly, dropping the oldest of a kind only once
+there are more, so time with no writes never rolls history over; a daily,
+weekly or monthly that falls due then is taken with the next change. A
+Minecraft server that keeps autosaving while empty is snapshotted each hour
+it's up. While the VM runs, the server is quiesced around each snapshot
+(Minecraft pauses autosave).
 
 ```console
 $ doas zfs list -t snapshot -o name,creation data/mc/<name>
