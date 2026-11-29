@@ -681,16 +681,16 @@ _: [
 
   (final: prev: {
     dolphin-emu = prev.dolphin-emu.overrideAttrs (prevAttrs: {
-      version = "2609b-unstable-2026-11-25";
+      version = "2609b-unstable-2026-11-28";
 
       src = prevAttrs.src.override {
         tag = null;
-        rev = "44a1e006d172b426c489581ee1c362b82438438d";
-        hash = "sha256-raqpxoTxNV0c2fOagGEhUpa0hSbI9JGDQ9rvdyPR+y8=";
+        rev = "89799f7b0983cac4d5f7c5d2572e13090d2618e3";
+        hash = "sha256-B7FGhE4OHS3cjyo1+k4qG/mhE+7ZyNJVlxpKfsCOT7Y=";
 
         leaveDotGit = false;
         postFetch = ''
-          echo 44a1e006d172b426c489581ee1c362b82438438d > $out/COMMIT
+          echo 89799f7b0983cac4d5f7c5d2572e13090d2618e3 > $out/COMMIT
         '';
       };
 
