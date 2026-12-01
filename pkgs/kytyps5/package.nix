@@ -81,13 +81,13 @@
 in
   clangStdenv.mkDerivation (finalAttrs: {
     pname = "kytyps5";
-    version = "0-unstable-2026-11-26";
+    version = "0-unstable-2026-11-30";
 
     src = fetchFromGitHub {
       owner = "KytyPS5";
       repo = "KytyPS5";
-      rev = "61db2f8874d4a94fd2908a87cefa973ddc48ef6e";
-      hash = "sha256-cdAyIQXK4Zzo1RsX+52nAp1+03aZmm9pyRN6gdRNMS8=";
+      rev = "86a5da13e483b4f7dd506f7a8332dc714fe66dca";
+      hash = "sha256-bcnr/BkmRTiZAWKiZOtDTsLOCRaOLXogaRKlevF/Vko=";
       postCheckout = ''
         git -C "$out" log -1 --pretty=%ct > "$out/SOURCE_DATE_EPOCH"
 
