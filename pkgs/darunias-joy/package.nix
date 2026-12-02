@@ -9,13 +9,13 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "darunias-joy";
-  version = "0-unstable-2026-11-08";
+  version = "0-unstable-2026-12-01";
 
   src = fetchFromGitHub {
     owner = "DaruniasJoy";
     repo = "OoT-Custom-Sequences";
-    rev = "1f08093f06aa81b20ef41d1f09af31451e61fde5";
-    hash = "sha256-LJNQlrkv8x8XaO7J5lCFZRKeoyTPuhM6237PW+Dwm4Y=";
+    rev = "86acf7cda9196c0001823ef52454767dc5841184";
+    hash = "sha256-l8uIdy3JIZb/LZkXiRoFenU20BaZcSrkg7+dQqNgD7w=";
     # TODO(Sirius902) Drop once Partners in Time's tracks share one casing of
     # its folder. A case-insensitive filesystem unpacks both into the casing it
     # meets first, so do the same where they unpack as two, to keep one hash.
