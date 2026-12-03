@@ -29,13 +29,13 @@
 in
   stdenv.mkDerivation {
     pname = "xash3d-fwgs";
-    version = "0-unstable-2026-12-02";
+    version = "0-unstable-2026-12-03";
 
     src = fetchFromGitHub {
       owner = "FWGS";
       repo = "xash3d-fwgs";
-      rev = "3d77ee35e9a2d279e103c457a46d6402b2d09169";
-      hash = "sha256-yfy8mCRTBiTirwLYwQ8X2wY+HaitfglZCiOQuuwrclU=";
+      rev = "364b08f1f654587df9f17bbc371607242894e2de";
+      hash = "sha256-Z6kL/HibKfD3aKpYTh1RcO+tSn8U/+B99I0Gx7ta2d4=";
       postCheckout = ''
         cd $out/3rdparty
         git submodule update --init --recursive \
