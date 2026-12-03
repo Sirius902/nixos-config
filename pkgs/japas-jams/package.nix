@@ -22,6 +22,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     sequence-otrizer
   ];
 
+  # TODO(Sirius902) Drop once upstream deletes this archive. Renaming the song to
+  # "Death Egg Zone (Both Acts)" left the old one behind, outside z64songs.json.
+  postPatch = ''
+    rm "Music/Sonic & Knuckles/Death Egg Zone.mmrs"
+  '';
+
   buildPhase = ''
     runHook preBuild
 
