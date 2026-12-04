@@ -141,8 +141,8 @@ in {
           obs-vaapi
         ];
       })
-      openmw
-      tes3mp
+      (withMangoHud openmw)
+      (withMangoHud tes3mp)
       (prismlauncher.override {
         jdks = [
           temurin-bin-8
