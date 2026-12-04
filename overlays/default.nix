@@ -364,6 +364,53 @@ _: [
           })
         ];
     });
+
+    # OpenGL has no implicit layer for `MANGOHUD=1` to switch on, so the shim
+    # has to be preloaded. Gating it on the variables the Vulkan layer's
+    # manifest names, as the loader reads them, keeps a single switch for both
+    # APIs.
+    withMangoHud = pkg: let
+      inherit (final) lib;
+      libraryPath = lib.makeSearchPath "lib/mangohud" (
+        [final.mangohud]
+        ++ lib.optional final.stdenv.hostPlatform.isx86_64 final.pkgsi686Linux.mangohud
+      );
+      gate = ''
+        if [ "''${MANGOHUD-}" = 1 ] && [ -z "''${DISABLE_MANGOHUD+set}" ]; then
+          export LD_LIBRARY_PATH="${libraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          # A bare name, so ld.so picks the shim matching each process's ELF class.
+          export LD_PRELOAD="''${LD_PRELOAD:+$LD_PRELOAD:}libMangoHud_shim.so"
+        fi
+      '';
+    in
+      if !lib.meta.availableOn final.stdenv.hostPlatform final.mangohud
+      then pkg
+      else
+        final.runCommand pkg.name {
+          nativeBuildInputs = [final.makeWrapper];
+          preferLocalBuild = true;
+          allowSubstitutes = false;
+          passthru = {unwrapped = pkg;};
+          meta = removeAttrs (pkg.meta or {}) ["outputsToInstall"];
+        } ''
+          shopt -s nullglob
+
+          mkdir -p $out
+          for entry in ${pkg}/*; do
+            ln -s "$entry" "$out/$(basename "$entry")"
+          done
+
+          rm $out/bin
+          mkdir $out/bin
+          for exe in ${pkg}/bin/*; do
+            name=$(basename "$exe")
+            if [ ! -f "$exe" ] || [ ! -x "$exe" ]; then
+              ln -s "$exe" "$out/bin/$name"
+              continue
+            fi
+            makeWrapper "$exe" "$out/bin/$name" --run ${lib.escapeShellArg gate}
+          done
+        '';
   })
 
   (final: prev: {
