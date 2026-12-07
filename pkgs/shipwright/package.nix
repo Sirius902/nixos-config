@@ -133,7 +133,7 @@ stdenv.mkDerivation (finalAttrs: let
   };
 in {
   pname = "shipwright";
-  version = "9.3.1-unstable-2026-11-29";
+  version = "9.3.2-unstable-2026-11-29";
 
   src = fetchFromGitHub {
     owner = "HarbourMasters";
