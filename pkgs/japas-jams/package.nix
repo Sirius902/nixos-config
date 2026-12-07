@@ -13,8 +13,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Japas-Jams";
     repo = "MM-Custom-Sequences";
-    rev = "d340b0c64ea25f7980342ac1322e884291c89d67";
-    hash = "sha256-P2oIDq9yZnV+3AttU5nbvpwco8AsjTxBZGp2lf/G3MY=";
+    rev = "c64a567563c6c847cb79f8619b9b462581af6979";
+    hash = "sha256-XOMaOxDu2DSZjNj0dqcvldKyPbsj3sFdnN1WqZ9d550=";
   };
 
   nativeBuildInputs = [
