@@ -782,12 +782,12 @@ _: [
 
   (final: prev: {
     croc = prev.croc.overrideAttrs (finalAttrs: prevAttrs: {
-      version = "11.7.1";
+      version = "11.7.2";
 
       src = prevAttrs.src.override {
         rev = null;
         tag = "v${finalAttrs.version}";
-        hash = "sha256-0BK5tdbvZYhWz3bGlx7pU4CldGGVlg6FObfCDv37Bq4=";
+        hash = "sha256-WaMgrMbd5ejxCXS8R/fNXrvZEyINGvH19PaT7XEZ7EI=";
       };
 
       vendorHash = "sha256-nd6H3vqtkRtPp++zN+mUGu6hnPqNzGdMc9GskM+Fb3E=";
