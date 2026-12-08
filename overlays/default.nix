@@ -418,8 +418,8 @@ _: [
       version = "0.0.44-unstable-2026-12-07";
       src = prevAttrs.src.override {
         tag = null;
-        rev = "22cd02d67cdbf9ad204a6b89f90e83d2dd4d0594";
-        hash = "sha256-RPViX3Ve0TKgG7fE1RXCJRSFQj3pJUBglUChrY3FIeU=";
+        rev = "b42e424bfda29b12c35a9f7f704d5a4edb304e01";
+        hash = "sha256-zrVaXb/4+KnnpWk9P7uVQbu1Uo2dWfVbh0i8yTVJVMQ=";
       };
 
       passthru =
