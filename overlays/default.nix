@@ -494,6 +494,7 @@ _: [
         (prevAttrs.patches or [])
         ++ [
           ../patches/shadps4/fix-fmt-12.2-deprecation-warnings.patch
+          ../patches/shadps4/fix-ir-opcode-enum-range.patch
         ];
 
       passthru =

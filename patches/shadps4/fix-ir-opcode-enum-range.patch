@@ -1,0 +1,31 @@
+From b47d39d744d7016fb3283bd841c02b4967c6c75f Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 13:37:21 -0800
+Subject: [PATCH] Cover every IR opcode in magic_enum's range
+
+The enum_range specialization for Shader::IR::Opcode ended at GroupAny,
+but Memtime was appended after it, so magic_enum never reflected it and
+enum_name returned an empty name. magic_enum 0.10 rejects a named value
+outside the range at compile time, which breaks the build. End the range
+at the last META_TABLE entry so it follows opcodes.inc.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/shader_recompiler/ir/opcodes.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/shader_recompiler/ir/opcodes.h b/src/shader_recompiler/ir/opcodes.h
+index a3c85f7..3a8a35a 100644
+--- a/src/shader_recompiler/ir/opcodes.h
++++ b/src/shader_recompiler/ir/opcodes.h
+@@ -112,5 +112,5 @@ struct fmt::formatter<Shader::IR::Opcode> {
+ template <>
+ struct magic_enum::customize::enum_range<Shader::IR::Opcode> {
+     static constexpr int min = static_cast<int>(Shader::IR::Opcode::Phi);
+-    static constexpr int max = static_cast<int>(Shader::IR::Opcode::GroupAny);
++    static constexpr int max = static_cast<int>(std::size(Shader::IR::Detail::META_TABLE)) - 1;
+ };
+\ No newline at end of file
+-- 
+2.56.1
+
