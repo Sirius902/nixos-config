@@ -25,6 +25,8 @@
     pkgs.croc
     pkgs.nh
     pkgs.nix
+    pkgs.openmw
+    pkgs.tes3mp
     (pkgs.discord-canary.override {withMoonlight = true;})
   ];
 
