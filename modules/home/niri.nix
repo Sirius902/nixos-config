@@ -205,7 +205,7 @@
         // Apps
         Mod+Return { spawn "ghostty"; }
         Mod+D { spawn "fuzzel"; }
-        Mod+E { spawn "cosmic-files"; }
+        Mod+E { spawn "luciole"; }
         Mod+Q { close-window; }
         Mod+Shift+Slash { show-hotkey-overlay; }
         Mod+O { toggle-overview; }
@@ -334,5 +334,10 @@
     [border]
     radius=8
     width=2
+  '';
+
+  xdg.configFile."luciole/config.toml".text = ''
+    [browser]
+    terminal_command = "ghostty +new-window"
   '';
 }

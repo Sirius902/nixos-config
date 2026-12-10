@@ -5,7 +5,7 @@
   ...
 }: let
   browser = "firefox.desktop";
-  fileManager = "com.system76.CosmicFiles.desktop";
+  fileManager = "dev.noctalia.luciole.desktop";
   imageViewer = "org.gnome.Loupe.desktop";
   docViewer = "org.gnome.Papers.desktop";
   mediaPlayer = "vlc.desktop";

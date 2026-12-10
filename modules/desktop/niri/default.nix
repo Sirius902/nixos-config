@@ -13,8 +13,8 @@ in {
     };
 
     xdg.portal = {
-      extraPortals = [pkgs.xdg-desktop-portal-cosmic];
-      config.niri."org.freedesktop.impl.portal.FileChooser" = lib.mkForce "cosmic";
+      extraPortals = [pkgs.luciole];
+      config.niri."org.freedesktop.impl.portal.FileChooser" = lib.mkForce "luciole";
     };
 
     programs.noctalia = {
@@ -26,10 +26,10 @@ in {
     services.avahi.enable = lib.mkDefault true;
 
     environment.systemPackages = with pkgs; [
-      cosmic-files
       cosmic-icons
       cosmic-monitor
       fuzzel
+      luciole
       xwayland-satellite
     ];
 
