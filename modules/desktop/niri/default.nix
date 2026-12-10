@@ -26,7 +26,6 @@ in {
     services.avahi.enable = lib.mkDefault true;
 
     environment.systemPackages = with pkgs; [
-      cosmic-icons
       fuzzel
       luciole
       mission-center

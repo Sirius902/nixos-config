@@ -317,7 +317,7 @@
     layer=overlay
     show-actions=yes
     match-mode=fzf
-    icon-theme=Cosmic
+    icon-theme=Pop
     placeholder=Search apps...
     selection-radius=8
 
