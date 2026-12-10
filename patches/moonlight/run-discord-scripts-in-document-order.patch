@@ -1,0 +1,36 @@
+From a421833bd10524aa9815dac7b13b7f6cfad6c825 Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 20:30:19 -0800
+Subject: [PATCH] web-preload: run recreated scripts in document order
+
+Scripts inserted from JS are async by default, so the stophack's
+recreated scripts ran in download order instead of the document order
+their defer attributes gave them. Discord ships some modules in more
+than one chunk, each copy trimmed for its own runtime, and every chunk
+the web runtime registers replaces earlier copies. Out of order, a
+cached web chunk can register before a freshly fetched fast-connect
+chunk, whose trimmed copy of the history module, without
+createBrowserHistory, then replaces web's. Routing/Utils calls it at
+startup, and the client is left on a gray screen.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/web-preload/src/index.ts | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/packages/web-preload/src/index.ts b/packages/web-preload/src/index.ts
+index 424d7c4..4a362bc 100644
+--- a/packages/web-preload/src/index.ts
++++ b/packages/web-preload/src/index.ts
+@@ -85,6 +85,8 @@ async function load() {
+   // force all scripts to re-evaluate
+   for (const script of document.getElementsByTagName("script")) {
+     const newScript = document.createElement("script");
++    // inserted scripts are async by default and would run in download order, not in document order like defer
++    newScript.async = false;
+     for (const attr of script.attributes) {
+       if (attr.name === "src" && attr.value.includes("/sentry.")) continue;
+       newScript.setAttribute(attr.name, attr.value);
+-- 
+2.56.1
+
