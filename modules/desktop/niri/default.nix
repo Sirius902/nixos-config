@@ -27,9 +27,9 @@ in {
 
     environment.systemPackages = with pkgs; [
       cosmic-icons
-      cosmic-monitor
       fuzzel
       luciole
+      mission-center
       xwayland-satellite
     ];
 
