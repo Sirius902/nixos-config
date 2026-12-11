@@ -187,13 +187,13 @@
 in
   stdenv.mkDerivation (finalAttrs: {
     pname = "dusklight";
-    version = "2.0.3-unstable-2026-10-20";
+    version = "2.0.3-unstable-2026-12-10";
 
     src = fetchFromGitHub {
       owner = "TwilitRealm";
       repo = "dusklight";
-      rev = "77705f8bb95ef7b7dca4675b149c4bcb6a48da34";
-      hash = "sha256-E9JvgfahsjvxomZiYUtjX9U3KQY3Hg6KulxdFSGTD2k=";
+      rev = "4afe39153129b4f17604ca024bee8b7d3b310662";
+      hash = "sha256-di+zVmSHbNLsn86cfqbABul3V+lr3UntNxeCHrr910M=";
       fetchSubmodules = true;
     };
 
