@@ -35,13 +35,13 @@
 in
   stdenv.mkDerivation (finalAttrs: {
     pname = "wrye-bash";
-    version = "315-unstable-2026-11-19";
+    version = "315-unstable-2026-12-07";
 
     src = fetchFromGitHub {
       owner = "wrye-bash";
       repo = "wrye-bash";
-      rev = "722ff16d071d7b4bfdde2813b9df46bac765c69d";
-      hash = "sha256-YKaXeE4ulQ4OKfOXcl0Xo56V6Wuvjo1c8ErFaSk/UBM=";
+      rev = "4e74e2898731d04777b2412717e42b0ae4772acb";
+      hash = "sha256-tkVgaZcPU0M4FVA/YFL7CQOz49EAyqsQly2xmVDcE4A=";
     };
 
     patches = [
