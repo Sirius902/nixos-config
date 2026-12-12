@@ -133,13 +133,13 @@ stdenv.mkDerivation (finalAttrs: let
   };
 in {
   pname = "shipwright";
-  version = "9.3.2-unstable-2026-12-10";
+  version = "9.3.2-unstable-2026-12-12";
 
   src = fetchFromGitHub {
     owner = "HarbourMasters";
     repo = "Shipwright";
-    rev = "9757ed672ff3d8532ab90bbd7974d1255505d477";
-    hash = "sha256-JIrOHzKDmeBgj5fQfrJ4NlkQRBpvGfLCxyHTqf82wJg=";
+    rev = "8cdf1bcdb5069f0e4f06bbf86e462a65f5604e47";
+    hash = "sha256-4F0pM8fpHsKO/2yV7Ic2yseaziL+qugNhrGfspNeGYc=";
     fetchSubmodules = true;
     deepClone = true;
     postFetch = ''
