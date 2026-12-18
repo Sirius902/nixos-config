@@ -99,11 +99,37 @@
           };
         };
 
-        homeConfigurations = {
+        homeModules = {
+          chris-dev = ./homes/chris/dev.nix;
+        };
+
+        homeConfigurations = let
+          devHome = system:
+            self.lib.homeConfiguration {
+              inherit system;
+              extraModules = [
+                ./homes/chris/dev.nix
+                {
+                  home = {
+                    username = "chris";
+                    homeDirectory =
+                      if inputs.nixpkgs.lib.hasSuffix "-darwin" system
+                      then "/Users/chris"
+                      else "/home/chris";
+                  };
+                  programs.home-manager.enable = true;
+                }
+              ];
+            };
+        in {
           deck = self.lib.homeConfiguration {
             home = "deck";
             system = "x86_64-linux";
           };
+
+          chris-dev = devHome "x86_64-linux";
+          chris-dev-aarch64-linux = devHome "aarch64-linux";
+          chris-dev-aarch64-darwin = devHome "aarch64-darwin";
         };
       };
 

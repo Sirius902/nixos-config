@@ -54,13 +54,15 @@ in {
   # `homeManagerConfiguration` re-exports the overlays and config of the `pkgs`
   # it is handed, so `pkgsFor` is all this needs to carry `nixpkgsConfig` in.
   homeConfiguration = {
-    home,
+    home ? null,
     system,
     extraModules ? [],
   }:
     inputs.home-manager.lib.homeManagerConfiguration {
       pkgs = pkgsFor system;
       extraSpecialArgs = {inherit inputs;};
-      modules = [(../. + "/homes/${home}/default.nix")] ++ extraModules;
+      modules =
+        inputs.nixpkgs.lib.optional (home != null) (../. + "/homes/${home}/default.nix")
+        ++ extraModules;
     };
 }
