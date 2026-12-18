@@ -50,13 +50,14 @@ build-iso *FLAGS:
 build-deck *FLAGS:
     nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#homeConfigurations.deck.activationPackage" {{ FLAGS }}
 
+[positional-arguments]
 deploy-deck host=DECK_HOST:
     #!/usr/bin/env bash
     set -euo pipefail
     gen=$(nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#homeConfigurations.deck.activationPackage")
     nix {{ NIX_FLAGS }} copy --no-check-sigs --substitute-on-destination \
-        --to "ssh://deck@{{ host }}?remote-program=~/.nix-profile/bin/nix-store" "$gen"
-    ssh "deck@{{ host }}" "exec '$gen/activate'"
+        --to "ssh://deck@$1?remote-program=~/.nix-profile/bin/nix-store" "$gen"
+    ssh "deck@$1" "exec '$gen/activate'"
 
 [positional-arguments]
 windows-configs dest:
