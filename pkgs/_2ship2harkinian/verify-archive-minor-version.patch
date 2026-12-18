@@ -1,0 +1,14 @@
+diff --git a/mm/2s2h/BenPort.cpp b/mm/2s2h/BenPort.cpp
+index b3d9e9b..a6a5e1d 100644
+--- a/mm/2s2h/BenPort.cpp
++++ b/mm/2s2h/BenPort.cpp
+@@ -958,7 +958,8 @@ extern "C" void Messagebox_ShowErrorBox(char* title, char* body) {
+ }
+ 
+ bool VerifyArchiveVersion(ArchiveVersion version) {
+-    return version.major != INT16_MAX && version.major != gBuildVersionMajor;
++    return version.major != INT16_MAX &&
++           (version.major != gBuildVersionMajor || version.minor != gBuildVersionMinor);
+ }
+ 
+ extern "C" void InitOTR(int argc, char* argv[]) {

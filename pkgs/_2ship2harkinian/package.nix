@@ -135,6 +135,9 @@ in {
     ./darwin-fixes.patch
     # Nix sandbox has no network access to download stb_image.h at configure time.
     ./disable-downloading-stb_image.patch
+    # 5.1.0 renamed object_fz assets without bumping major; check minor too so
+    # outdated mm.o2r archives trigger re-extraction instead of segfaulting.
+    ./verify-archive-minor-version.patch
   ];
 
   nativeBuildInputs =
