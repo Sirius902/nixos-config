@@ -14,8 +14,6 @@
     extraSpecialArgs = {inherit inputs;};
   };
 
-  nix.settings.trusted-users = ["@admin"];
-
   programs.nh.enable = true;
   environment.systemPackages = [pkgs.just];
 
