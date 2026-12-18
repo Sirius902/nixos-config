@@ -12,7 +12,6 @@
   };
 
   programs.zellij.settings.default_shell = "pwsh";
-  # TODO(Sirius902) Confirm on Windows, which has no /dev/tty, that lazygit
-  # draws without the redirect.
-  programs.helix.settings.keys.normal.C-g = lib.mkForce [":write-all" ":insert-output lazygit" ":redraw" ":reload-all"];
+  # Windows has no /dev/tty; open lazygit in a floating Zellij pane and wait for it to close.
+  programs.helix.settings.keys.normal.C-g = lib.mkForce [":write-all" ":sh zellij run -f -c --blocking -- lazygit" ":redraw" ":reload-all"];
 }
