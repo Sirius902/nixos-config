@@ -15,7 +15,18 @@ stdenvNoCC.mkDerivation {
     owner = "DaruniasJoy";
     repo = "OoT-Custom-Sequences";
     rev = "86acf7cda9196c0001823ef52454767dc5841184";
-    hash = "sha256-0cZFyMe4K9IsYErDffCgOYxjskIsIAGeuc37XMRBHWo=";
+    hash = "sha256-l8uIdy3JIZb/LZkXiRoFenU20BaZcSrkg7+dQqNgD7w=";
+    # TODO(Sirius902) Drop once Partners in Time's tracks share one casing of
+    # its folder. A case-insensitive filesystem unpacks both into the casing it
+    # meets first, so do the same where they unpack as two, to keep one hash.
+    postFetch = ''
+      kept="$out/data/Music/Mario & Luigi Partners In Time"
+      other="$out/data/Music/Mario & Luigi Partners in Time"
+      if [ ! "$kept" -ef "$other" ]; then
+        mv -t "$kept" "$other"/*
+        rmdir "$other"
+      fi
+    '';
   };
 
   nativeBuildInputs = [sequence-otrizer];
