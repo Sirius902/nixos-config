@@ -59,6 +59,8 @@ final: _: {
         unsetenv("LD_PRELOAD");
         unsetenv("LD_AUDIT");
         unsetenv("LD_LIBRARY_PATH");
+        unsetenv("GCONV_PATH");
+        unsetenv("LOCPATH");
         /* The kernel overwrites argv[0] with the script path when it runs a
            shebang, so carrying it across takes a variable. A multi-call
            binary like `nix` dispatches on it. */
@@ -94,10 +96,15 @@ final: _: {
       "VK_ADD_DRIVER_FILES"
       "VK_LAYER_PATH"
       "VK_ADD_LAYER_PATH"
+      "VK_IMPLICIT_LAYER_PATH"
+      "VK_ADD_IMPLICIT_LAYER_PATH"
       "VK_INSTANCE_LAYERS"
+      "VK_LOADER_LAYERS_ENABLE"
+      "VK_LOADER_DRIVERS_DISABLE"
+      "VK_LOADER_DRIVERS_SELECT"
       "LIBGL_DRIVERS_PATH"
       "VDPAU_DRIVER_PATH"
-      "GBM_BACKENDS_PATH"
+      "GBM_BACKEND"
       "__EGL_VENDOR_LIBRARY_DIRS"
 
       # Toolkit plugin trees.
@@ -138,6 +145,7 @@ final: _: {
       # driver named here has to be the host's — AMD, for the Deck.
       VK_DRIVER_FILES = "${mesa}/share/vulkan/icd.d/radeon_icd.${vulkanArch}.json";
       LIBVA_DRIVERS_PATH = "${mesa}/lib/dri";
+      GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
     };
 
     # Steam sources no login profile, so nothing has set these.
@@ -213,9 +221,15 @@ final: _: {
     );
     gate = ''
       if [ "''${MANGOHUD-}" = 1 ] && [ -z "''${DISABLE_MANGOHUD+set}" ]; then
-        export LD_LIBRARY_PATH="${libraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        case ":''${LD_LIBRARY_PATH-}:" in
+          *:"${libraryPath}":*) ;;
+          *) export LD_LIBRARY_PATH="${libraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+        esac
         # A bare name, so ld.so picks the shim matching each process's ELF class.
-        export LD_PRELOAD="''${LD_PRELOAD:+$LD_PRELOAD:}libMangoHud_shim.so"
+        case ":''${LD_PRELOAD-}:" in
+          *[:[:space:]]libMangoHud_shim.so[:[:space:]]*) ;;
+          *) export LD_PRELOAD="''${LD_PRELOAD:+$LD_PRELOAD:}libMangoHud_shim.so" ;;
+        esac
       fi
     '';
   in
