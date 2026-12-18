@@ -14,21 +14,21 @@
   base64pp-src = fetchFromGitHub {
     owner = "matheusgomes28";
     repo = "base64pp";
-    rev = "v0.2.0-rc0";
+    tag = "v0.2.0-rc0";
     hash = "sha256-DYdnjbdZmQFOizg2SwAu35kWA0F72tE6ywe00azlqxk=";
   };
 
   battery-embed-src = fetchFromGitHub {
     owner = "batterycenter";
     repo = "embed";
-    rev = "fdbae3f";
+    rev = "fdbae3fa33e96824726b68d9a8f64ba6be3833c6";
     hash = "sha256-yCLADGd8VITzIWr3aEt+jrzUDAKTk3YljNOuToK1zio=";
   };
 
   yaml-cpp-src = fetchFromGitHub {
     owner = "jbeder";
     repo = "yaml-cpp";
-    rev = "yaml-cpp-0.9.0";
+    tag = "yaml-cpp-0.9.0";
     hash = "sha256-+FOsPQY44h1g9tEw3O281LkiYKXdW2jnFKw+oTRkhGw=";
   };
 in

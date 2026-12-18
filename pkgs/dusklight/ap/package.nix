@@ -10,21 +10,21 @@
   base64pp-src = fetchFromGitHub {
     owner = "matheusgomes28";
     repo = "base64pp";
-    rev = "v0.2.0-rc0";
+    tag = "v0.2.0-rc0";
     hash = "sha256-DYdnjbdZmQFOizg2SwAu35kWA0F72tE6ywe00azlqxk=";
   };
 
   battery-embed-src = fetchFromGitHub {
     owner = "batterycenter";
     repo = "embed";
-    rev = "fdbae3f";
+    rev = "fdbae3fa33e96824726b68d9a8f64ba6be3833c6";
     hash = "sha256-yCLADGd8VITzIWr3aEt+jrzUDAKTk3YljNOuToK1zio=";
   };
 
   yaml-cpp-src = fetchFromGitHub {
     owner = "jbeder";
     repo = "yaml-cpp";
-    rev = "yaml-cpp-0.9.0";
+    tag = "yaml-cpp-0.9.0";
     hash = "sha256-+FOsPQY44h1g9tEw3O281LkiYKXdW2jnFKw+oTRkhGw=";
   };
 
@@ -90,7 +90,7 @@ in
       (prevAttrs.preConfigure or "")
       + ''
         cp -r --no-preserve=mode ${base64pp-src} base64pp-src
-        cmakeFlagsArray+=("-DFETCHCONTENT_SOURCE_DIR_BASE64PP=$PWD/base64pp-src")
+        cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_BASE64PP=$PWD/base64pp-src")
 
         # APCpp defines its library as SHARED, but it is never installed into
         # $out, so link it statically into the dusklight-ap binary instead.
@@ -99,7 +99,7 @@ in
           --replace-fail "add_library(APCpp SHARED" "add_library(APCpp STATIC"
         # Uses va_start/va_copy/va_end without including <cstdarg>.
         sed -i '1i #include <cstdarg>' APCpp-src/Archipelago.cpp
-        cmakeFlagsArray+=("-DFETCHCONTENT_SOURCE_DIR_APCPP=$PWD/APCpp-src")
+        cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_APCPP=$PWD/APCpp-src")
       '';
 
     cmakeFlags =
@@ -107,7 +107,6 @@ in
       ++ [
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_BATTERY-EMBED" "${battery-embed-src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_YAML-CPP" "${yaml-cpp-src}")
-        # Use APCpp's bundled jsoncpp submodule (static) rather than a system one.
         (lib.cmakeBool "BUNDLED_JSONCPP" true)
       ];
 
@@ -128,7 +127,6 @@ in
         substituteInPlace $out/share/applications/dev.twilitrealm.dusk-ap.desktop \
           --replace-fail "Exec=dusklight" "Exec=dusklight-ap" \
           --replace-fail "''\nName=Dusklight''\n" "''\nName=Dusklight (Archipelago)''\n" \
-          --replace-fail "GenericName=Dusklight" "GenericName=Dusklight Archipelago" \
           --replace-fail "Icon=dev.twilitrealm.dusk" "Icon=dev.twilitrealm.dusk-ap"
       ''
       + lib.optionalString stdenv.hostPlatform.isDarwin ''

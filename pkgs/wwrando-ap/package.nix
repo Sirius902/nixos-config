@@ -70,7 +70,7 @@ in
     '';
 
     desktopItem = prevAttrs.desktopItem.override {
-      desktopName = "Wind Waker Archipelago Randomizer";
+      desktopName = "Wind Waker Randomizer (Archipelago)";
     };
 
     passthru =
@@ -81,5 +81,10 @@ in
         };
       };
 
-    meta = prevAttrs.meta // {changelog = "https://github.com/tanjo3/wwrando/releases/tag/${finalAttrs.version}";};
+    meta =
+      prevAttrs.meta
+      // {
+        homepage = "https://github.com/tanjo3/wwrando";
+        changelog = "https://github.com/tanjo3/wwrando/releases/tag/ap_${finalAttrs.version}";
+      };
   })

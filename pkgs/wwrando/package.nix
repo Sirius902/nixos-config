@@ -20,7 +20,10 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-GbjvTGUJcyJBIvBs71fIUe/VY2K2cC97n9iRT/Z0TzU=";
   };
 
-  patches = [./loose-version.patch];
+  patches = [
+    # Python 3.12+ removed distutils.version.LooseVersion.
+    ./loose-version.patch
+  ];
 
   pythonEnv = python313.withPackages (ps:
     with ps; [
@@ -59,6 +62,9 @@ stdenv.mkDerivation (finalAttrs: {
 
   dontWrapQtApps = true;
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   postPatch = ''
     actualHash=$(sha256sum requirements.txt | cut -d" " -f1)
     if [[ "$actualHash" != "$requirementsHash" ]]; then
@@ -73,6 +79,9 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail 'CUSTOM_MODELS_PATH = os.path.join(RANDO_ROOT_PATH, "models")' 'CUSTOM_MODELS_PATH = os.path.join(".", "models")'
   '';
 
+  dontConfigure = true;
+  dontBuild = true;
+
   installPhase = ''
     runHook preInstall
 
@@ -82,14 +91,14 @@ stdenv.mkDerivation (finalAttrs: {
       rm -rf "$out/share/${finalAttrs.pname}/$p"
     done
 
-    $pythonEnv/bin/python -m compileall -q -j $NIX_BUILD_CORES $out/share/${finalAttrs.pname}
+    ${finalAttrs.pythonEnv.interpreter} -m compileall -q -j $NIX_BUILD_CORES $out/share/${finalAttrs.pname}
 
-    makeShellWrapper $pythonEnv/bin/python $out/bin/${finalAttrs.pname} \
+    makeShellWrapper ${finalAttrs.pythonEnv.interpreter} $out/bin/${finalAttrs.pname} \
       --add-flags "$out/share/${finalAttrs.pname}/wwrando.py" \
       --run 'datadir="''${XDG_DATA_HOME:-$HOME/.local/share}/${finalAttrs.pname}"' \
       --run 'mkdir -p "$datadir/models"' \
       --run 'ln -sf "${placeholder "out"}/share/${finalAttrs.pname}/README.md" "$datadir/README.md"' \
-      --run 'ln -sf "${placeholder "out"}/share/${finalAttrs.pname}/models/"* "$datadir/models/"' \
+      --run 'ln -sfn "${placeholder "out"}/share/${finalAttrs.pname}/models/"* "$datadir/models/"' \
       --run 'cd "$datadir"' \
       "''${qtWrapperArgs[@]}"
 
@@ -107,6 +116,7 @@ stdenv.mkDerivation (finalAttrs: {
     name = finalAttrs.pname;
     icon = finalAttrs.pname;
     desktopName = "Wind Waker Randomizer";
+    comment = finalAttrs.meta.description;
     categories = ["Game"];
     type = "Application";
     exec = finalAttrs.pname;

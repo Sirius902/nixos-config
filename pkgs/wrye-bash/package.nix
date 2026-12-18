@@ -7,7 +7,7 @@
   python3,
   copyDesktopItems,
   makeDesktopItem,
-  makeWrapper,
+  makeBinaryWrapper,
   _experimental-update-script-combinators,
   nix-update-script,
   taglistsFn ? lib.id,
@@ -54,13 +54,17 @@ in
 
     nativeBuildInputs = [
       copyDesktopItems
-      makeWrapper
+      makeBinaryWrapper
       python
     ];
 
     buildInputs = [
       p7zip
+      python
     ];
+
+    strictDeps = true;
+    __structuredAttrs = true;
 
     postPatch = ''
       substituteInPlace Mopy/bash/basher/constants.py \
@@ -90,14 +94,14 @@ in
 
       makeWrapper ${python.interpreter} $out/bin/wrye-bash \
         --prefix PATH : ${lib.makeBinPath [p7zip]} \
-        --add-flags "'$out/share/wrye-bash/Mopy/Wrye Bash Launcher.pyw'"
+        --add-flag "$out/share/wrye-bash/Mopy/Wrye Bash Launcher.pyw"
 
       ${lib.concatStringsSep "\n" (lib.mapAttrsToList (
           game: taglist: "install -Dm644 ${taglist} $out/share/wrye-bash/Mopy/taglists/${game}/taglist.yaml"
         )
         taglists)}
 
-      ${python.interpreter} -m compileall -q $out/share/wrye-bash/Mopy/bash
+      ${python.interpreter} -m compileall -q -j $NIX_BUILD_CORES $out/share/wrye-bash/Mopy/bash
 
       install -Dm644 Mopy/bash/images/bash.svg $out/share/icons/hicolor/scalable/apps/wrye-bash.svg
 
@@ -109,7 +113,7 @@ in
 
     desktopItems = [
       (makeDesktopItem {
-        name = "Wrye Bash";
+        name = "wrye-bash";
         desktopName = "Wrye Bash";
         icon = "wrye-bash";
         exec = "wrye-bash";

@@ -13,13 +13,13 @@
   # Linux
   wayland,
   libGL,
-  libX11,
-  libXcursor,
+  libx11,
+  libxcursor,
   libxi,
   libxcb,
   libxrandr,
-  libXScrnSaver,
-  libXtst,
+  libxscrnsaver,
+  libxtst,
   libjpeg,
   libxkbcommon,
   libglvnd,
@@ -311,12 +311,15 @@ in
           --replace-fail "GIT_REPOSITORY    https://github.com/aquynh/capstone.git" \
             "DOWNLOAD_COMMAND  \"\''${CMAKE_COMMAND}\" -E copy_directory \"$PWD/capstone-src\" <SOURCE_DIR>" \
           --replace-fail "GIT_TAG           ${capstoneVersion}" ""
-        cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_FUNCHOOK=$PWD/funchook-src")
       ''}
 
       # aurora's internal.hpp uses std::memcpy without including <cstring>.
       substituteInPlace extern/aurora/lib/internal.hpp \
         --replace-fail "#include <cstdint>" "#include <cstdint>''\n#include <cstring>"
+    '';
+
+    preConfigure = lib.optionalString (funchookVersion != null) ''
+      cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_FUNCHOOK=$PWD/funchook-src")
     '';
 
     nativeBuildInputs =
@@ -340,6 +343,7 @@ in
         fmt
         nlohmann_json
         freetype
+        libjpeg
         zstd
       ]
       ++ lib.optionals stdenv.hostPlatform.isDarwin [
@@ -347,19 +351,16 @@ in
       ]
       ++ lib.optionals stdenv.hostPlatform.isLinux [
         libGL
-        libX11
-        libXcursor
+        libx11
+        libxcursor
         libxi
         libxcb
         libxrandr
-        libXScrnSaver
-        libXtst
+        libxscrnsaver
+        libxtst
         libxkbcommon
         libglvnd
         vulkan-loader
-      ]
-      ++ [
-        libjpeg
       ]
       ++ lib.optionals nodFromSource [
         nod
@@ -407,7 +408,7 @@ in
         (lib.cmakeFeature "AURORA_NOD_LINKAGE" "static")
       ]
       ++ lib.optionals (symgenVersion != null) [
-        (lib.cmakeFeature "SYMGEN_PATH" ("${symgen}/bin/symgen"))
+        (lib.cmakeFeature "SYMGEN_PATH" (lib.getExe' symgen "symgen"))
       ];
 
     # cxxopts' CXXOPTS_USE_UNICODE mode injects std::begin/end overloads for
@@ -444,6 +445,8 @@ in
 
         install -Dm644 $src/platforms/freedesktop/dev.twilitrealm.dusk.desktop \
           $out/share/applications/dev.twilitrealm.dusk.desktop
+        substituteInPlace $out/share/applications/dev.twilitrealm.dusk.desktop \
+          --replace-fail "GenericName=Dusklight''\n" ""
 
         for size in 16 32 48 64 128 256 512 1024; do
           install -Dm644 $src/platforms/freedesktop/''${size}x''${size}/apps/dev.twilitrealm.dusk.png \
