@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  utils,
   ...
 }: let
   cfg = config.my.desktop;
@@ -37,6 +38,15 @@ in {
     };
 
     services.gvfs.enable = true;
+    # TODO(Sirius902) Drop once Home Manager's boot-time dconf activation stops
+    # activating gvfsd without XDG_RUNTIME_DIR and stranding a dead ~/.gvfs mount.
+    # https://github.com/nix-community/home-manager/issues/10203
+    systemd.services =
+      lib.mapAttrs' (user: _:
+        lib.nameValuePair "home-manager-${utils.escapeSystemdPath user}" {
+          environment.GIO_USE_VFS = "local";
+        })
+      config.home-manager.users;
     services.avahi.enable = lib.mkDefault true;
 
     i18n.inputMethod = {
