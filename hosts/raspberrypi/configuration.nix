@@ -1,7 +1,7 @@
 {pkgs, ...}: {
   imports = [
-    ../../modules/nixos/base.nix
     ./hardware-configuration.nix
+    ../../modules/nixos/profiles/base.nix
   ];
 
   boot.kernelPackages = pkgs.linuxPackages;
@@ -41,29 +41,34 @@
 
   networking.hostId = "4786fd98";
 
-  # Must be enabled due to https://github.com/tailscale/tailscale/issues/4254.
-  services.resolved.enable = true;
-  services.tailscale.useRoutingFeatures = "server";
+  services.tailscale = {
+    enable = true;
+    useRoutingFeatures = "server";
+  };
 
   services.journald.settings.Journal.SystemMaxUse = "100M";
 
-  my.tailscale.enable = true;
   my.memory = {
     enable = true;
     ramGiB = 1;
     zramAlgorithm = "lz4"; # cheap on the Pi 3's weak cores; ratio matters less than latency here
   };
 
-  environment.systemPackages = with pkgs; [
-    ghostty.terminfo
-    neovim
-    libraspberrypi
-    wakeonlan
+  environment.systemPackages = [
+    pkgs.libraspberrypi
+    pkgs.wakeonlan
   ];
 
-  environment.pathsToLink = [
-    "/share/terminfo"
-  ];
+  programs.zsh.enable = true;
 
-  system.stateVersion = "26.05";
+  users.users.chris = {
+    isNormalUser = true;
+    shell = pkgs.zsh;
+    extraGroups = ["networkmanager" "wheel"];
+    openssh.authorizedKeys.keys = import ../../homes/chris/ssh-authorized-keys.nix;
+  };
+
+  home-manager.users.chris.imports = [../../homes/chris];
+
+  system.stateVersion = "26.11";
 }

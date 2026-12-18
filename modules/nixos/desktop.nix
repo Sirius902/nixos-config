@@ -1,0 +1,136 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  cfg = config.my.desktop;
+in {
+  imports = [./rnnoise.nix];
+
+  options.my.desktop.enable = lib.mkEnableOption "desktop environment";
+
+  config = lib.mkIf cfg.enable {
+    programs.niri = {
+      enable = true;
+      useNautilus = false;
+    };
+
+    xdg.portal = {
+      extraPortals = [pkgs.luciole];
+      config.niri."org.freedesktop.impl.portal.FileChooser" = lib.mkForce "luciole";
+    };
+
+    programs.noctalia = {
+      enable = true;
+      systemd.enable = true;
+      recommendedServices.enable = true;
+    };
+
+    services.displayManager.noctalia-greeter = {
+      enable = true;
+      cursorTheme = {
+        package = pkgs.pop-icon-theme;
+        name = "Pop";
+      };
+      settings.cursor.size = 16;
+    };
+
+    services.gvfs.enable = true;
+    services.avahi.enable = lib.mkDefault true;
+
+    i18n.inputMethod = {
+      enable = true;
+      type = "fcitx5";
+      fcitx5 = {
+        addons = [pkgs.fcitx5-mozc];
+        waylandFrontend = true;
+      };
+    };
+
+    qt = {
+      enable = true;
+      platformTheme = "gnome";
+      style = "adwaita-dark";
+    };
+
+    services.printing.enable = true;
+
+    security.rtkit.enable = true;
+    services.pipewire = {
+      enable = true;
+      alsa.enable = true;
+      alsa.support32Bit = true;
+      pulse.enable = true;
+    };
+
+    # NOTE(Sirius902) Force SDL applications to use PulseAudio instead of
+    # native PipeWire so that Discord's PulseAudio-based stream capture can
+    # see their audio.
+    environment.sessionVariables = {
+      SDL_AUDIODRIVER = "pulse";
+      NIXOS_OZONE_WL = "1";
+    };
+
+    programs.appimage = {
+      enable = true;
+      binfmt = true;
+    };
+
+    programs.firefox = {
+      enable = true;
+      policies = {
+        DisableTelemetry = true;
+        DisableFirefoxStudies = true;
+      };
+    };
+
+    fonts = {
+      packages = [
+        pkgs.nerd-fonts.jetbrains-mono
+        pkgs.noto-fonts-cjk-sans
+      ];
+
+      fontconfig = {
+        defaultFonts = {
+          sansSerif = ["DejaVu Sans" "Noto Sans CJK JP"];
+          serif = ["DejaVu Serif" "Noto Serif CJK JP"];
+          monospace = ["DejaVu Sans Mono" "Noto Sans Mono CJK JP"];
+        };
+
+        # GTK and Qt ask for GNOME's Adwaita Sans, which isn't installed;
+        # fontconfig files it under system-ui, whose list ranks Noto Sans CJK KR
+        # ahead of the sans-serif defaults.
+        localConf = ''
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <alias>
+              <family>system-ui</family>
+              <prefer><family>sans-serif</family></prefer>
+            </alias>
+          </fontconfig>
+        '';
+      };
+    };
+
+    # Currently for GParted, which relaunches itself through pkexec.
+    security.polkit.enablePkexecWrapper = true;
+
+    environment.systemPackages = [
+      pkgs.chromium
+      pkgs.gparted
+      pkgs.hunspell
+      pkgs.hunspellDicts.en_US
+      pkgs.libreoffice
+      pkgs.loupe
+      pkgs.mission-center
+      pkgs.ntfs3g
+      pkgs.papers
+      pkgs.vlc
+      pkgs.wl-clipboard
+      pkgs.xclip
+      pkgs.xwayland-satellite
+    ];
+  };
+}

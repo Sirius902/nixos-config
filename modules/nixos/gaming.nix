@@ -1,0 +1,71 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  cfg = config.my.gaming;
+in {
+  options.my.gaming.enable = lib.mkEnableOption "gaming system support";
+
+  config = lib.mkIf cfg.enable {
+    boot.kernelModules = ["ntsync"];
+
+    programs.steam = {
+      enable = true;
+      remotePlay.openFirewall = true;
+      localNetworkGameTransfers.openFirewall = true;
+      protontricks.enable = true;
+      extraCompatPackages = lib.mkDefault [pkgs.proton-wineland-v3-bin];
+      extraPackages =
+        [pkgs.mangohud]
+        ++ lib.optional config.programs.niri.enable config.programs.niri.package;
+    };
+
+    programs.gamescope = {
+      enable = true;
+      enableWsi = true;
+      env.DISABLE_MANGOHUD = "1";
+    };
+
+    # NOTE(Sirius902) We can't use `services.udev.extraRules` here as `uaccess` won't work properly.
+    # https://github.com/NixOS/nixpkgs/issues/210856
+    services.udev.packages = [
+      pkgs.gcfeederd
+      (pkgs.writeTextFile {
+        name = "switch2-gc-rules";
+        text = ''
+          # Nintendo GameCube Controller
+          SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="057e", ATTR{idProduct}=="2073", TAG+="uaccess"
+        '';
+        destination = "/etc/udev/rules.d/50-switch2-gc.rules";
+      })
+      (pkgs.writeTextFile {
+        name = "switch-rules";
+        text = ''
+          # Nintendo Switch
+          SUBSYSTEM=="usb", ATTR{idVendor}=="0955", TAG+="uaccess"
+        '';
+        destination = "/etc/udev/rules.d/50-switch.rules";
+      })
+      (pkgs.writeTextFile {
+        name = "electromodder-rules";
+        text = ''
+          # Electromodder Adapter V2
+          SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", TAG+="uaccess"
+        '';
+        destination = "/etc/udev/rules.d/50-electromodder.rules";
+      })
+    ];
+
+    users.groups.nice = {};
+    security.pam.loginLimits = [
+      {
+        domain = "@nice";
+        type = "-";
+        item = "nice";
+        value = "-20";
+      }
+    ];
+  };
+}

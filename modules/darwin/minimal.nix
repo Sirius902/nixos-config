@@ -1,14 +1,10 @@
 {
-  config,
   inputs,
-  lib,
   pkgs,
   ...
 }: {
   imports = [
     inputs.home-manager.darwinModules.default
-    ../home-users.nix
-    ../../users/chris/darwin.nix
     ../tmux.nix
   ];
 
@@ -16,16 +12,14 @@
     useGlobalPkgs = true;
     useUserPackages = true;
     extraSpecialArgs = {inherit inputs;};
-    users = lib.genAttrs config.my.homeUsers (_: {
-      imports = [../home/ghostty/default.nix];
-    });
   };
 
-  environment.systemPackages = [pkgs.just pkgs.nh];
+  nix.settings.trusted-users = ["@admin"];
+
+  programs.nh.enable = true;
+  environment.systemPackages = [pkgs.just];
 
   fonts.packages = [pkgs.nerd-fonts.jetbrains-mono];
-
-  system.stateVersion = 6;
 
   nixpkgs.hostPlatform = "aarch64-darwin";
 

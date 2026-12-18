@@ -5,7 +5,9 @@
 }: {
   imports = [
     ./hardware-configuration.nix
-    ../../modules/nixos/standard.nix
+    ../../modules/nixos/profiles/standard.nix
+    ../../modules/services/games/svends/default.nix
+    ../../modules/services/games/synergyds/default.nix
     ../../modules/microvm-host.nix
     ./anchor-vm.nix
     ./atm10-vm.nix
@@ -20,14 +22,10 @@
     identityFile = "/home/chris/.ssh/id_ed25519";
   };
 
-  my.tailscale.enable = true;
-  my.jdk = pkgs.graalvmPackages.graalvm-oracle;
   my.memory = {
     enable = true;
     ramGiB = 32;
   };
-
-  users.users.chris.extraGroups = ["svends" "synergyds"];
 
   services.svends = {
     enable = true;
@@ -50,10 +48,8 @@
   networking.firewall.allowedTCPPorts = [25566 32069];
   networking.firewall.allowedUDPPorts = [25566 32069];
 
-  # Must be enabled due to https://github.com/tailscale/tailscale/issues/4254.
-  services.resolved.enable = true;
-
   services.tailscale = {
+    enable = true;
     useRoutingFeatures = "server";
     extraSetFlags = ["--advertise-exit-node" "--advertise-routes=192.168.1.0/24"];
   };
@@ -62,12 +58,20 @@
   # already -1000; the atm10 microVM is set to be sacrificed first).
   systemd.services.tailscaled.serviceConfig.OOMScoreAdjust = -900;
 
-  environment.systemPackages = with pkgs; [
-    ghostty.terminfo
+  environment.systemPackages = [
     config.my.jdk
   ];
 
-  environment.pathsToLink = [
-    "/share/terminfo"
-  ];
+  programs.zsh.enable = true;
+
+  users.users.chris = {
+    isNormalUser = true;
+    shell = pkgs.zsh;
+    extraGroups = ["networkmanager" "wheel" "svends" "synergyds"];
+    openssh.authorizedKeys.keys = import ../../homes/chris/ssh-authorized-keys.nix;
+  };
+
+  home-manager.users.chris.imports = [../../homes/chris];
+
+  system.stateVersion = "26.11";
 }

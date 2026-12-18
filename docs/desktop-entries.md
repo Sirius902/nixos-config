@@ -5,7 +5,7 @@ spec.
 
 Two spellings reach the same file. A package's own entry uses `makeDesktopItem`,
 where the display name is `desktopName`; a home-manager entry uses
-`xdg.desktopEntries` (`modules/home/mime.nix`), where that field is `name`.
+`xdg.desktopEntries` (`homes/chris/mime.nix`), where that field is `name`.
 Everything below applies to both.
 
 ## `desktopName` / `name` (maps to `Name=`)
@@ -24,7 +24,7 @@ A category descriptor, not the product name. Only set it when the value
 describes what *kind* of application it is:
 
 - Good: `"Multi-Game Randomizer"` (`archipelago`), `"Text Editor"` and
-  `"Terminal"` (`modules/home/mime.nix`)
+  `"Terminal"` (`homes/chris/mime.nix`)
 - Bad: `"Ship of Harkinian"`, `"2 Ship 2 Harkinian"`
 
 Omit it rather than misuse it — most game packages have no meaningful

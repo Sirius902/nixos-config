@@ -1,0 +1,75 @@
+{
+  config,
+  lib,
+  osConfig ? {},
+  pkgs,
+  ...
+}: let
+  cfg = config.chris.games;
+in {
+  imports = [../../modules/home/games/full.nix];
+
+  options.chris.games.fpsLimit = lib.mkOption {
+    type = lib.types.nullOr lib.types.ints.positive;
+    default = null;
+    description = "MangoHud FPS cap for VRR displays.";
+  };
+
+  config = {
+    programs.mangohud = {
+      enable = true;
+      enableSessionWide = true;
+      settings =
+        {
+          no_display = true;
+        }
+        // lib.optionalAttrs (cfg.fpsLimit != null) {
+          fps_limit = cfg.fpsLimit;
+          fps_limit_method = "early";
+        };
+    };
+
+    xdg.configFile."gcviewer/shader.wgsl".source = ./gcviewer-shader.wgsl;
+
+    # py-dolphin-memory-engine (used by Archipelago) scans /proc/*/comm for
+    # "dolphin-emu" but the nix wrapper binary shows ".dolphin-emu-wr".
+    home.sessionVariables = {
+      DME_DOLPHIN_PROCESS_NAME = ".dolphin-emu-wr";
+      WAYLANDDRV_FOCUS_LOSS = "0";
+    };
+
+    home.packages = [
+      (pkgs.bottles.override {
+        removeWarningPopup = true;
+      })
+      pkgs.dolphin-emu
+      pkgs.gcfeederd
+      pkgs.gcviewer
+      pkgs.heroic
+      pkgs.kh-melon-mix
+      pkgs.kytyps5-qtlauncher_chenxiao
+      pkgs.mcpelauncher-ui-qt
+      pkgs.me3
+      pkgs.melonds
+      pkgs.openmw
+      (pkgs.prismlauncher.override {
+        jdks = [
+          pkgs.temurin-bin-8
+          (osConfig.my.jdk or pkgs.graalvmPackages.graalvm-oracle)
+        ];
+      })
+      (pkgs.retroarch.withCores (cores: [
+        cores.mupen64plus
+      ]))
+      pkgs.scarab
+      pkgs.shadps4-qtlauncher
+      # TODO(Sirius902) Back to stableFull once it reaches 12.0; 11.0 ships
+      # byte-identical winealsa.drv/winepulse.drv that the store optimiser merges.
+      pkgs.wineWow64Packages.unstableFull
+      pkgs.winetricks
+      pkgs.wwrando
+      pkgs.wwrando-ap
+      pkgs.xivlauncher
+    ];
+  };
+}

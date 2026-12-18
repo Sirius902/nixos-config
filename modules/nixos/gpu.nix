@@ -1,0 +1,34 @@
+{
+  config,
+  lib,
+  ...
+}: let
+  cfg = config.my.gpu;
+in {
+  options.my.gpu = lib.mkOption {
+    type = lib.types.nullOr (lib.types.enum ["amd" "nvidia"]);
+    default = null;
+    description = "GPU driver to configure.";
+  };
+
+  config = lib.mkIf (cfg != null) (lib.mkMerge [
+    {
+      hardware.graphics = {
+        enable = true;
+        enable32Bit = true;
+      };
+    }
+    (lib.mkIf (cfg == "amd") {
+      services.xserver.videoDrivers = ["amdgpu"];
+    })
+    (lib.mkIf (cfg == "nvidia") {
+      services.xserver.videoDrivers = ["nvidia"];
+
+      hardware.nvidia = {
+        powerManagement.enable = true;
+        open = true;
+        package = config.boot.kernelPackages.nvidiaPackages.latest;
+      };
+    })
+  ]);
+}
