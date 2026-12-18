@@ -1,4 +1,4 @@
-# Synergy dedicated server for a microVM guest (modules/microvms). Nothing
+# Synergy dedicated server for a microVM guest (modules/nixos/microvms). Nothing
 # updates it: downloading Synergy takes the owner's Steam login. `vm console`
 # reaches its console, and all output goes to the journal.
 {
@@ -134,6 +134,7 @@ in {
             if [ -n "''${SRCDS_EXTRA_ARGS:-}" ]; then
               IFS=$' \t\n' read -r -d "" -a extra_argv <<< "$SRCDS_EXTRA_ARGS" || true
             fi
+            unset SRCDS_EXTRA_ARGS
             exec env LD_PRELOAD=${lib.escapeShellArg "${cfg.dataDir}/libsynergy_abh.so"} LD_LIBRARY_PATH=".:bin:''${LD_LIBRARY_PATH:-}" ./srcds_linux \
               -console \
               -game synergy \
