@@ -59,7 +59,6 @@ in
     ];
 
     buildInputs = [
-      p7zip
       python
     ];
 
@@ -82,31 +81,31 @@ in
     installPhase = ''
       runHook preInstall
 
-      mkdir -p $out/{bin,share/wrye-bash}
+      mkdir -p $out/{bin,share/${finalAttrs.pname}}
 
-      cp -r Mopy $out/share/wrye-bash/
-      rm -r $out/share/wrye-bash/Mopy/bash/compiled
-      rm -r $out/share/wrye-bash/Mopy/bash/tests
+      cp -r Mopy $out/share/${finalAttrs.pname}/
+      rm -r $out/share/${finalAttrs.pname}/Mopy/bash/compiled
+      rm -r $out/share/${finalAttrs.pname}/Mopy/bash/tests
 
       # Only the .mo files matter for an end-user build
-      rm $out/share/wrye-bash/Mopy/bash/l10n/*.po
-      rm $out/share/wrye-bash/Mopy/bash/l10n/template.pot
+      rm $out/share/${finalAttrs.pname}/Mopy/bash/l10n/*.po
+      rm $out/share/${finalAttrs.pname}/Mopy/bash/l10n/template.pot
 
-      makeWrapper ${python.interpreter} $out/bin/wrye-bash \
+      makeWrapper ${python.interpreter} $out/bin/${finalAttrs.pname} \
         --prefix PATH : ${lib.makeBinPath [p7zip]} \
-        --add-flag "$out/share/wrye-bash/Mopy/Wrye Bash Launcher.pyw"
+        --add-flag "$out/share/${finalAttrs.pname}/Mopy/Wrye Bash Launcher.pyw"
 
       ${lib.concatStringsSep "\n" (lib.mapAttrsToList (
-          game: taglist: "install -Dm644 ${taglist} $out/share/wrye-bash/Mopy/taglists/${game}/taglist.yaml"
+          game: taglist: "install -Dm644 ${taglist} $out/share/${finalAttrs.pname}/Mopy/taglists/${game}/taglist.yaml"
         )
         taglists)}
 
-      ${python.interpreter} -m compileall -q -j $NIX_BUILD_CORES $out/share/wrye-bash/Mopy/bash
+      ${python.interpreter} -m compileall -q -j $NIX_BUILD_CORES $out/share/${finalAttrs.pname}/Mopy/bash
 
-      install -Dm644 Mopy/bash/images/bash.svg $out/share/icons/hicolor/scalable/apps/wrye-bash.svg
+      install -Dm644 Mopy/bash/images/bash.svg $out/share/icons/hicolor/scalable/apps/${finalAttrs.pname}.svg
 
-      install -Dm644 LICENSE.md $out/share/licenses/wrye-bash/LICENSE.md
-      install -Dm644 Mopy/LICENSE-THIRD-PARTY $out/share/licenses/wrye-bash/LICENSE-THIRD-PARTY
+      install -Dm644 LICENSE.md $out/share/licenses/${finalAttrs.pname}/LICENSE.md
+      install -Dm644 Mopy/LICENSE-THIRD-PARTY $out/share/licenses/${finalAttrs.pname}/LICENSE-THIRD-PARTY
 
       runHook postInstall
     '';

@@ -1,13 +1,14 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i python3 -p "python3.withPackages(ps: with ps; [ httpx ])" nix
+#!nix-shell -i python3 -p "python3.withPackages(ps: with ps; [ httpx ])" gitMinimal
 """
 Fetches and updates taglists based on https://github.com/Mic92/nix-update and nixpkgs update script.
 """
 
 import asyncio
+import base64
 import hashlib
 import json
-import sys
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from subprocess import check_output
@@ -28,6 +29,8 @@ ROOT: Final[str] = (
     .strip()
 )
 
+SHA40: Final = re.compile(r"[0-9a-f]{40}")
+
 GAMES: Final[dict[str, str]] = {
     "Enderal": "enderal",
     "Fallout3": "fallout3",
@@ -41,10 +44,6 @@ GAMES: Final[dict[str, str]] = {
 }
 
 
-def eprint(*args: Any, **kwargs: Any) -> None:
-    print(*args, file=sys.stderr, **kwargs)
-
-
 async def check_subprocess_output(*args: str, **kwargs: Any) -> bytes:
     """
     Emulate check and capture_output arguments of subprocess.run function.
@@ -55,27 +54,15 @@ async def check_subprocess_output(*args: str, **kwargs: Any) -> bytes:
     stdout, stderr = await process.communicate()
 
     if process.returncode != 0:
-        error = stderr.decode()
+        error = stderr.decode() if stderr else ""
         raise RuntimeError(f"{args} failed: {error}")
 
     return stdout
 
 
-async def hash_to_sri(hex: str) -> str:
-    out = await check_subprocess_output(
-        "nix",
-        "hash",
-        "convert",
-        "--hash-algo",
-        "sha256",
-        "--to",
-        "sri",
-        hex,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    hash = out.decode("utf-8").strip()
-    return hash
+def sha256_sri(data: bytes) -> str:
+    digest = hashlib.sha256(data).digest()
+    return f"sha256-{base64.b64encode(digest).decode('ascii')}"
 
 
 async def fetch_game_data(
@@ -98,38 +85,25 @@ async def fetch_game_data(
         msg = "Cannot parse ATOM feed: missing link"
         raise RuntimeError(msg)
 
-    updated = commit.find("{http://www.w3.org/2005/Atom}updated")
-    if updated is None:
-        msg = "Cannot parse ATOM feed: missing updated element"
-        raise RuntimeError(msg)
-    if updated.text is None:
-        msg = "Cannot parse ATOM feed: updated element has no text"
-        raise RuntimeError(msg)
-
     url = urlparse(link.attrib["href"])
     rev = url.path.rsplit("/", maxsplit=1)[-1]
+    if not SHA40.fullmatch(rev):
+        raise RuntimeError(f"Unexpected commit SHA {rev!r} for loot/{repo}")
 
     taglist_url = f"https://raw.githubusercontent.com/loot/{repo}/{rev}/masterlist.yaml"
     taglist_response = await client.get(taglist_url)
     taglist_response.raise_for_status()
 
-    hash = hashlib.sha256(taglist_response.content).hexdigest()
     return game, {
         "url": taglist_url,
-        "hash": await hash_to_sri(hash),
+        "hash": sha256_sri(taglist_response.content),
     }
 
 
 async def main() -> None:
-    try:
-        async with httpx.AsyncClient() as client:
-            tasks = [
-                fetch_game_data(client, game, repo) for game, repo in GAMES.items()
-            ]
-            results = await asyncio.gather(*tasks)
-    except KeyboardInterrupt:
-        eprint("Cancelling...")
-        raise asyncio.exceptions.CancelledError()
+    async with httpx.AsyncClient(follow_redirects=True) as client:
+        tasks = [fetch_game_data(client, game, repo) for game, repo in GAMES.items()]
+        results = await asyncio.gather(*tasks)
 
     taglists = dict(sorted(results))
 
@@ -146,15 +120,28 @@ async def main() -> None:
         "--",
         "pkgs/wrye-bash/taglists.json",
         stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
         cwd=ROOT,
     )
     changed_files = changed_files_output.decode("utf-8").splitlines()
     if len(changed_files) == 0:
         return
 
-    await check_subprocess_output("git", "add", *changed_files, cwd=ROOT)
     await check_subprocess_output(
-        "git", "commit", "--quiet", "-m", "wrye-bash: update taglists.json", cwd=ROOT
+        "git",
+        "add",
+        *changed_files,
+        stderr=asyncio.subprocess.PIPE,
+        cwd=ROOT,
+    )
+    await check_subprocess_output(
+        "git",
+        "commit",
+        "--quiet",
+        "-m",
+        "wrye-bash: update taglists.json",
+        stderr=asyncio.subprocess.PIPE,
+        cwd=ROOT,
     )
 
 

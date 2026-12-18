@@ -4,11 +4,11 @@ Date: Wed, 24 Dec 2025 20:33:48 -0800
 Subject: [PATCH 3/3] Write bash_default.ini to config directory
 
 ---
- Mopy/bash/gen_ini.py | 13 +++++++++----
- 1 file changed, 9 insertions(+), 4 deletions(-)
+ Mopy/bash/gen_ini.py | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
 
 diff --git a/Mopy/bash/gen_ini.py b/Mopy/bash/gen_ini.py
-index ef4898c7a..1bf6c9f8c 100644
+index ef4898c7a..4b65c08ea 100644
 --- a/Mopy/bash/gen_ini.py
 +++ b/Mopy/bash/gen_ini.py
 @@ -24,10 +24,11 @@
@@ -24,25 +24,27 @@ index ef4898c7a..1bf6c9f8c 100644
  from .bass import get_version_tuple
  
  def _gen_section_header(txt):
-@@ -556,11 +557,15 @@ def _generate_default_bash_ini():
+@@ -556,11 +557,18 @@ def _generate_default_bash_ini():
  def write_default_bash_ini():
      """Write bash_default.ini if missing or changed."""
      default_bash_ini, default_ini_crc = _generate_default_bash_ini()
 -    if path.exists('bash_default.ini'):
 -        with open('bash_default.ini', 'r') as f:
++    xdg_config = getenv('XDG_CONFIG_HOME')
++    config_root = (xdg_config if xdg_config and path.isabs(xdg_config)
++                   else path.expanduser('~/.config'))
 +    ini_dir = (getcwd() if bolt.os_name == 'nt' else
-+               path.join(getenv('XDG_CONFIG_HOME') or path.expanduser('~/.config'), 'wrye-bash'))
++               path.join(config_root, 'wrye-bash'))
 +    ini_path = path.join(ini_dir, 'bash_default.ini')
 +    if path.exists(ini_path):
-+        with open(ini_path, 'r') as f:
++        with open(ini_path, 'r', encoding='utf-8') as f:
              curr_default_ini_crc = crc32(f.read().encode())
      else:
 +        makedirs(ini_dir, exist_ok=True)
          curr_default_ini_crc = 0
      if curr_default_ini_crc != default_ini_crc:
 -        with open('bash_default.ini', 'w') as f:
-+        with open(ini_path, 'w') as f:
++        with open(ini_path, 'w', encoding='utf-8') as f:
              f.write(default_bash_ini)
 -- 
 2.52.0
-

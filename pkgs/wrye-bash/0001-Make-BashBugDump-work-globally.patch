@@ -7,21 +7,23 @@ Store logs in cache and follow XDG standard.
 
 Edited-by: Sirius902 <10891979+Sirius902@users.noreply.github.com>
 ---
- Mopy/bash/bash.py | 6 +++++-
- 1 file changed, 5 insertions(+), 1 deletion(-)
+ Mopy/bash/bash.py | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
 
 diff --git a/Mopy/bash/bash.py b/Mopy/bash/bash.py
-index ef782a7..6f099a0 100644
+index ef782a7..71b2e19 100644
 --- a/Mopy/bash/bash.py
 +++ b/Mopy/bash/bash.py
-@@ -457,7 +457,11 @@ def main(opts: Namespace, help_urls):
+@@ -457,7 +457,13 @@ def main(opts: Namespace, help_urls):
          # truncate the running one's - it exits once it can tell why, below
          if not (other_instance := _another_instance_running()):
              # setup logging - Mopy may not be writable, e.g. Program Files
 -            _bugdump_handle = open(os.path.join(os.getcwd(),
++            xdg_cache = os.getenv('XDG_CACHE_HOME')
++            cache_root = (xdg_cache if xdg_cache and os.path.isabs(xdg_cache)
++                          else os.path.expanduser('~/.cache'))
 +            bugdump_base = (os.getcwd() if bolt.os_name == 'nt' else
-+                            os.path.join(os.getenv('XDG_CACHE_HOME') or
-+                            os.path.expanduser('~/.cache'), 'wrye-bash'))
++                            os.path.join(cache_root, 'wrye-bash'))
 +            os.makedirs(bugdump_base, exist_ok=True)
 +            _bugdump_handle = open(os.path.join(bugdump_base,
                  'BashBugDump.log'), 'w', buffering=1, encoding='utf-8')
@@ -29,4 +31,3 @@ index ef782a7..6f099a0 100644
          if (curr_os := platform.system()) not in ('Linux', 'Windows') and \
 -- 
 2.56.0
-
