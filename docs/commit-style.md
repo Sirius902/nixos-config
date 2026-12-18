@@ -66,14 +66,15 @@ update, since the lock is what broke it.
 
 ## Trailers
 
-A commit an agent wrote ends with that agent's `Co-Authored-By:` trailer,
-blank line before it. It is attribution, not a body — it needs no
-justification and doesn't make the commit one with a body. It creates no
-cross-reference, so unlike an issue link a rebase re-triggers nothing.
-Nothing else carries one: not tooling output like `nix-update` bumps, not
-commits written by hand. A bump with a hand-written fix folded in is no
-longer only tooling output and does take the trailer, which is what marks it
-apart from the generated ones around it.
+Do not add `Co-Authored-By:` or other AI attribution trailers to commits,
+branches, PRs, or patches in this repo.
+
+The one exception is anything that targets or applies to nixpkgs — including
+vendored patches under `patches/nixpkgs/` and PRs or branches against nixpkgs.
+Follow nixpkgs' automation/AI policy there, using its `Assisted-by:` trailer
+naming the tool and the model with its version (for example,
+`Assisted-by: Claude Code (Claude Opus 5.5)`):
+https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md#automationai-policy
 
 The Never include rules apply to trailers too. `Fixes: owner/repo#N` is out
 for the same reason its prose form is.
