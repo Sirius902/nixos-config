@@ -44,7 +44,7 @@
         SUBSYSTEM=="input", ATTRS{idVendor}=="3297", ATTRS{idProduct}=="1969", ENV{ID_INPUT_JOYSTICK}=="?*", ENV{ID_INPUT_JOYSTICK}=""
         SUBSYSTEM=="input", ATTRS{idVendor}=="3297", ATTRS{idProduct}=="1969", KERNEL=="js[0-9]*", MODE="0000", ENV{ID_INPUT_JOYSTICK}=""
       '';
-      destination = "/etc/udev/rules.d/99-moonlander-no-joystick.rules";
+      destination = "/lib/udev/rules.d/60-moonlander-no-joystick.rules";
     })
   ];
 

@@ -41,15 +41,15 @@ in {
           # Nintendo GameCube Controller
           SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="057e", ATTR{idProduct}=="2073", TAG+="uaccess"
         '';
-        destination = "/etc/udev/rules.d/50-switch2-gc.rules";
+        destination = "/lib/udev/rules.d/50-switch2-gc.rules";
       })
       (pkgs.writeTextFile {
         name = "switch-rules";
         text = ''
-          # Nintendo Switch
-          SUBSYSTEM=="usb", ATTR{idVendor}=="0955", TAG+="uaccess"
+          # Nintendo Switch RCM
+          SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0955", ATTR{idProduct}=="7321", TAG+="uaccess"
         '';
-        destination = "/etc/udev/rules.d/50-switch.rules";
+        destination = "/lib/udev/rules.d/50-switch.rules";
       })
       (pkgs.writeTextFile {
         name = "electromodder-rules";
@@ -57,7 +57,7 @@ in {
           # Electromodder Adapter V2
           SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", TAG+="uaccess"
         '';
-        destination = "/etc/udev/rules.d/50-electromodder.rules";
+        destination = "/lib/udev/rules.d/50-electromodder.rules";
       })
     ];
 
