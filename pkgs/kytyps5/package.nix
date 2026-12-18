@@ -132,7 +132,6 @@ in
       cp -r ${fetchContentSources.zarchive_source} zarchive-src
       chmod -R u+w zarchive-src
       git -C zarchive-src apply --ignore-whitespace ../3rdparty/patches/zarchive-reader.patch
-      cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_ZARCHIVE_SOURCE=$PWD/zarchive-src")
 
       substituteInPlace src/generate_version.cmake \
         --replace-fail 'set(KYTY_GIT_VERSION "unknown")' 'set(KYTY_GIT_VERSION "${finalAttrs.version}")' \
@@ -148,6 +147,10 @@ in
       # Upstream strips Release links outright, which leaves separateDebugInfo nothing to separate.
       substituteInPlace CMakeLists.txt \
         --replace-fail '$<$<CONFIG:Release>:-Wl,--strip-all>' ""
+    '';
+
+    preConfigure = ''
+      cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_ZARCHIVE_SOURCE=$PWD/zarchive-src")
     '';
 
     nativeBuildInputs = [
@@ -192,6 +195,7 @@ in
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../LICENSE ../LICENSES/Kyty-MIT.txt
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/opus ${fetchContentSources.opus}/COPYING
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/openxr ${fetchContentSources.openxr}/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/openal-soft ../3rdparty/openal-soft/{COPYING,BSD-3Clause,LICENSE-pffft}
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/noto-sans ${notoSans}/LICENSE
 
       runHook postInstall
@@ -214,7 +218,7 @@ in
     meta = {
       description = "PlayStation 5 emulator";
       homepage = "https://github.com/KytyPS5/KytyPS5";
-      license = lib.licenses.gpl2Only;
+      license = with lib.licenses; [gpl2Only mit bsd2 bsd3 mit0 asl20 ofl lgpl2Plus];
       maintainers = with lib.maintainers; [sirius902];
       mainProgram = "kyty_emulator";
       platforms = ["x86_64-linux"];

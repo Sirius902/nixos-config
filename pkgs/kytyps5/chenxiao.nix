@@ -89,7 +89,7 @@ in
         actual=$(sed -n "\|GIT_REPOSITORY $url|{n;s/^[[:space:]]*GIT_TAG[[:space:]]*\([0-9a-f]\{40\}\).*/\1/p}" 3rdparty/CMakeLists.txt)
         if [[ "$actual" != "$expected" ]]; then
           echo "error: $name pin changed upstream: expected '$expected', got '$actual'" >&2
-          echo "update $name in package.nix" >&2
+          echo "update $name in chenxiao.nix" >&2
           exit 1
         fi
       }
@@ -104,11 +104,6 @@ in
       cp -r ${fetchContentSources.zarchive_reader2} zarchive-src
       chmod -R u+w zarchive-src
       git -C zarchive-src apply --ignore-whitespace ../3rdparty/patches/zarchive-reader.patch
-      cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_ZARCHIVE_READER2=$PWD/zarchive-src")
-
-      # ThinLTO objects need lld at every link, CMake's compiler checks included, and its backend
-      # otherwise sizes its thread pool to the machine rather than to the build's core limit.
-      cmakeFlags+=("-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -Wl,--thinlto-jobs=$NIX_BUILD_CORES")
 
       substituteInPlace src/generate_version.cmake \
         --replace-fail 'set(KYTY_GIT_VERSION "unknown")' 'set(KYTY_GIT_VERSION "${finalAttrs.version}")' \
@@ -117,6 +112,13 @@ in
 
       # The version banner's date is __DATE__, which clang takes from SOURCE_DATE_EPOCH.
       export SOURCE_DATE_EPOCH=$(cat SOURCE_DATE_EPOCH)
+    '';
+
+    preConfigure = ''
+      cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_ZARCHIVE_READER2=$PWD/zarchive-src")
+      # ThinLTO objects need lld at every link, CMake's compiler checks included, and its backend
+      # otherwise sizes its thread pool to the machine rather than to the build's core limit.
+      cmakeFlags+=("-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -Wl,--thinlto-jobs=$NIX_BUILD_CORES")
     '';
 
     nativeBuildInputs = [
@@ -148,6 +150,9 @@ in
       ]
       ++ lib.mapAttrsToList (name: src: lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_${lib.toUpper name}" "${src}") (removeAttrs fetchContentSources ["zarchive_reader2"]);
 
+    # Opus's hardening checks embed __FILE__, which would keep its source tree in the closure.
+    env.NIX_CFLAGS_COMPILE = "-fmacro-prefix-map=${fetchContentSources.opus}=opus";
+
     ninjaFlags = ["kyty_emulator"];
 
     strictDeps = true;
@@ -166,6 +171,9 @@ in
       runHook postInstall
     '';
 
+    separateDebugInfo = true;
+    stripDebugList = ["share/${finalAttrs.pname}"];
+
     nativeInstallCheckInputs = [versionCheckHook];
     versionCheckProgramArg = "--help";
     doInstallCheck = true;
@@ -180,7 +188,7 @@ in
     meta = {
       description = "PlayStation 5 emulator, chenxiao07's fork tuned for Demon's Souls";
       homepage = "https://github.com/chenxiao07/KytyPS5";
-      license = lib.licenses.gpl2Only;
+      license = with lib.licenses; [gpl2Only mit bsd2 bsd3 mit0 asl20];
       maintainers = with lib.maintainers; [sirius902];
       mainProgram = "kyty_emulator-chenxiao";
       platforms = ["x86_64-linux"];

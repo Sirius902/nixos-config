@@ -73,8 +73,12 @@ kytyps5_chenxiao.overrideAttrs (finalAttrs: prevAttrs: {
       "''${switchArgs[@]}" \
       "''${qtWrapperArgs[@]}"
 
+    install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../LICENSE ../LICENSES/Kyty-MIT.txt
+
     runHook postInstall
   '';
+
+  stripDebugList = ["libexec"];
 
   desktopItems = [
     (makeDesktopItem {
@@ -95,6 +99,7 @@ kytyps5_chenxiao.overrideAttrs (finalAttrs: prevAttrs: {
     prevAttrs.meta
     // {
       description = "${kytyps5_chenxiao.meta.description} (Qt launcher)";
+      license = with lib.licenses; [gpl2Only mit];
       mainProgram = "kyty_launcher-chenxiao";
     };
 })

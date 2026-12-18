@@ -61,6 +61,8 @@ kytyps5.overrideAttrs (finalAttrs: prevAttrs: {
       --run 'cd "$datadir"' \
       "''${qtWrapperArgs[@]}"
 
+    install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../LICENSE ../LICENSES/Kyty-MIT.txt
+
     runHook postInstall
   '';
 
@@ -86,6 +88,7 @@ kytyps5.overrideAttrs (finalAttrs: prevAttrs: {
     prevAttrs.meta
     // {
       description = "${kytyps5.meta.description} (Qt launcher)";
+      license = with lib.licenses; [gpl2Only mit bsd2 bsd3 mit0 asl20];
       mainProgram = "kyty_launcher";
     };
 })
