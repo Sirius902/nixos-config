@@ -453,19 +453,22 @@
   };
 
   # Matches VM users only, so it can never touch the host's own traffic, and
-  # only new connections, so players and the replies to them pass.
+  # passes established/related IPv4 replies so players can talk to the servers.
   egressRules = let
     users = vms: "{ ${lib.concatMapStringsSep ", " (n: ''"vm-${n}"'') vms} }";
     withEgress = mode: lib.filter (n: cfg.${n}.egress == mode) names;
     rules =
-      lib.optionals (withEgress "internet" != []) [
-        "meta skuid ${users (withEgress "internet")} ct state new ip daddr @blocked4 reject"
+      [
+        "meta skuid ${users names} meta nfproto ipv6 reject"
+        "meta skuid ${users names} ct state established,related accept"
+      ]
+      ++ lib.optionals (withEgress "internet" != []) [
+        "meta skuid ${users (withEgress "internet")} ip daddr @blocked4 reject"
         # This network's own public address reaches the router, not the internet.
-        "meta skuid ${users (withEgress "internet")} ct state new ip daddr @wan4 reject"
+        "meta skuid ${users (withEgress "internet")} ip daddr @wan4 reject"
       ]
       ++ lib.optional (withEgress "none" != [])
-      "meta skuid ${users (withEgress "none")} ct state new reject"
-      ++ ["meta skuid ${users names} meta nfproto ipv6 reject"];
+      "meta skuid ${users (withEgress "none")} reject";
   in
     pkgs.writeText "vm-egress.nft" ''
       table inet microvm
@@ -640,6 +643,7 @@ in {
 
           services.vm-wan-ip = {
             description = "Public address for VM egress rules";
+            wantedBy = ["multi-user.target"];
             after = ["vm-egress.service" "network-online.target"];
             wants = ["network-online.target"];
             serviceConfig = {
