@@ -86,13 +86,26 @@
 
       echo "Backing up $fwdir to $backup..."
       mkdir -p /var/backups
-      rm -rf "$backup"
-      cp -a "$fwdir" "$backup"
+      rm -rf "$backup.new"
+      cp -a "$fwdir" "$backup.new"
+      sync
+      rm -rf "$backup.old"
+      if [ -e "$backup" ]; then
+        mv "$backup" "$backup.old"
+      fi
+      mv "$backup.new" "$backup"
+      rm -rf "$backup.old"
       sync
 
       echo "Updating firmware for ${cfg.model}..."
-      find "$fwdir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
       cp -rL --no-preserve=ownership,mode ${firmware}/. "$fwdir/"
+      sync
+      while IFS= read -r -d "" entry; do
+        name=''${entry#"$fwdir/"}
+        if [ ! -e "${firmware}/$name" ]; then
+          rm -rf -- "$entry"
+        fi
+      done < <(find "$fwdir" -mindepth 1 -maxdepth 1 -print0)
       sync
 
       echo "Done. Reboot to use new firmware."
