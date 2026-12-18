@@ -28,6 +28,12 @@
   services.resolved.enable = true;
   services.wgnord.enable = true;
 
+  # The Nommo V2 X's playback volume is linear in voltage but reports a dB
+  # range; the kernel's own entry for it sets only mixer_playback_min_mute.
+  boot.extraModprobeConfig = ''
+    options snd-usb-audio quirk_flags=1532:055e:mixer_playback_linear_vol
+  '';
+
   hardware.keyboard.zsa.enable = true;
 
   services.udev.packages = [
