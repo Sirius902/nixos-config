@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  config,
+  pkgs,
+  ...
+}: {
   imports = [
     ./hardware-configuration.nix
     ./pipewire-crackle-fix.nix
@@ -28,7 +32,8 @@
 
   my.rnnoise.micNodeName = "alsa_input.usb-HP__Inc_HyperX_SoloCast-00.iec958-stereo";
 
-  environment.systemPackages = [pkgs.flatpak];
+  services.flatpak.enable = true;
+  programs.librepods.enable = true;
   services.displayManager.noctalia-greeter.passwordlessSyncUsers = ["chris"];
 
   programs.zsh.enable = true;
@@ -42,6 +47,7 @@
       "libvirtd"
       "zfs-admin"
       "nice"
+      "librepods"
     ];
     openssh.authorizedKeys.keys = import ../../homes/chris/ssh-authorized-keys.nix;
   };
@@ -63,7 +69,18 @@
 
     chris.games.fpsLimit = 157;
 
-    home.packages = [pkgs.librepods];
+    # LibrePods writes its own autostart entry pointing at the unwrapped store
+    # binary, which lacks programs.librepods's cap_net_admin wrapper.
+    xdg.configFile."autostart/librepods.desktop" = {
+      force = true;
+      text = ''
+        [Desktop Entry]
+        Type=Application
+        Name=LibrePods
+        Exec=${config.security.wrapperDir}/librepods --hide
+        Icon=librepods
+      '';
+    };
   };
 
   system.stateVersion = "26.11";
