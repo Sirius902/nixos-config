@@ -8,8 +8,6 @@ timestamp AddFile passes for every file it writes. Stamping the wall clock
 therefore makes two archives built from identical inputs differ, which
 breaks reproducible builds. Read SOURCE_DATE_EPOCH when it is set and fall
 back to the current time when it is not.
-
-Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
 ---
  src/resource/Archive.cpp | 16 +++++++++++++---
  1 file changed, 13 insertions(+), 3 deletions(-)
