@@ -13,13 +13,6 @@ final: prev: let
         (ghidraArg // final.lib.optionalAttrs (args ? ghidra) {inherit (args) ghidra;})
         (scope.override args);
     };
-  extraGhidraExtensions = {
-    inherit
-      (pkgs)
-      gamecube-loader
-      xex-loader-wv
-      ;
-  };
 in
   pkgs
   // {
@@ -27,12 +20,18 @@ in
 
     # nixpkgs' ghidra/with-extensions.nix calls ./extensions.nix directly
     # instead of reading pkgs.ghidra-extensions.
-    ghidra = prev.ghidra.overrideAttrs (prevAttrs: {
+    ghidra = prev.ghidra.overrideAttrs (finalAttrs: prevAttrs: {
       passthru =
         prevAttrs.passthru
         // {
           withExtensions = f:
-            prevAttrs.passthru.withExtensions (exts: f (exts // extraGhidraExtensions));
+            prevAttrs.passthru.withExtensions (exts:
+              f (exts
+                // (let
+                  extra = final.ghidra-extensions.override {ghidra = finalAttrs.finalPackage;};
+                in {
+                  inherit (extra) gamecube-loader xex-loader-wv;
+                })));
         };
     });
   }

@@ -71,6 +71,6 @@ ghidra.buildGhidraExtension (finalAttrs: {
     ];
     license = lib.licenses.asl20;
     maintainers = with lib.maintainers; [sirius902];
-    platforms = lib.platforms.unix;
+    inherit (ghidra.meta) platforms;
   };
 })

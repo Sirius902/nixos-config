@@ -1,7 +1,6 @@
 {
   lib,
   ghidra,
-  gradle,
   fetchFromGitHub,
   ant,
   nix-update-script,
@@ -35,11 +34,6 @@ ghidra.buildGhidraExtension (finalAttrs: {
     runHook postConfigure
   '';
 
-  mitmCache = gradle.fetchDeps {
-    pkg = finalAttrs.finalPackage;
-    data = ./deps.json;
-  };
-
   passthru.updateScript = nix-update-script {extraArgs = ["--version=branch"];};
 
   meta = {
@@ -51,6 +45,6 @@ ghidra.buildGhidraExtension (finalAttrs: {
     ];
     license = lib.licenses.unfree;
     maintainers = with lib.maintainers; [sirius902];
-    platforms = lib.platforms.unix;
+    inherit (ghidra.meta) platforms;
   };
 })
