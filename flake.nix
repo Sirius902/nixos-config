@@ -148,97 +148,101 @@
               (lib.filterAttrs (_: lib.isDerivation) (pkg.passthru.tests or {}))
           )
           (lib.filterAttrs (_: p: p.meta.available or true) ourPackages);
+        mypyPython = pkgs.python3.withPackages (ps: [ps.mypy ps.httpx ps.mpyq]);
+        updateApp = let
+          mkUpdate = attr: drv:
+            if isOurUpdate attr drv
+            then let
+              injectArgs = cmd:
+                lib.replaceString "/bin/nix-update" ''/bin/nix-update "--flake" "--commit" "${attr}"''
+                (toString cmd);
+
+              cmd = injectArgs (lib.escapeShellArgs (lib.toList (drv.updateScript.command or drv.updateScript)));
+            in ''
+              update_${attr}() {
+                ${cmd}
+              }
+            ''
+            else "";
+
+          isOurUpdate = _: drv: let
+            passthru = drv.passthru or {};
+            updatePos = builtins.unsafeGetAttrPos "updateScript" passthru;
+          in
+            updatePos != null && lib.hasPrefix (toString ./.) updatePos.file;
+          updatableAttrs = lib.attrNames (lib.filterAttrs isOurUpdate config.legacyPackages);
+        in
+          pkgs.writeShellApplication {
+            name = "update";
+            text = ''
+              ${lib.concatStringsSep "\n" (lib.mapAttrsToList mkUpdate config.legacyPackages)}
+
+              updatable_attrs=(${lib.concatMapStringsSep " " lib.escapeShellArg updatableAttrs})
+
+              git_bin=${lib.escapeShellArg (lib.getExe pkgs.gitMinimal)}
+              repo_root="$("$git_bin" rev-parse --show-toplevel)"
+              cd "$repo_root"
+
+              worktree_status() {
+                "$git_bin" -C "$repo_root" status --porcelain=v1 --untracked-files=all
+              }
+
+              status="$(worktree_status)"
+              if [[ -n "$status" ]]; then
+                echo "error: package updates require a clean worktree" >&2
+                exit 1
+              fi
+
+              run_update() {
+                local attr="$1"
+                local status
+                "update_$attr"
+
+                status="$(worktree_status)"
+                if [[ -n "$status" ]]; then
+                  echo "error: updater '$attr' left the worktree dirty" >&2
+                  exit 1
+                fi
+              }
+
+              if [ "$#" -eq 0 ]; then
+                for attr in "''${updatable_attrs[@]}"; do
+                  run_update "$attr"
+                done
+              else
+                for pattern in "$@"; do
+                  if [[ "$pattern" == *[\*\?\[]* ]]; then
+                    matched=0
+                    for attr in "''${updatable_attrs[@]}"; do
+                      # shellcheck disable=SC2053
+                      if [[ "$attr" == $pattern ]]; then
+                        run_update "$attr"
+                        matched=1
+                      fi
+                    done
+                    if [ "$matched" -eq 0 ]; then
+                      echo "error: no packages matched '$pattern'" >&2
+                      exit 1
+                    fi
+                  else
+                    if declare -F "update_$pattern" >/dev/null; then
+                      run_update "$pattern"
+                    else
+                      echo "error: unknown or non-updatable attr '$pattern'" >&2
+                      exit 1
+                    fi
+                  fi
+                done
+              fi
+            '';
+          };
       in {
         formatter = pkgs.alejandra;
 
         apps = {
           update = {
             type = "app";
-            program = let
-              mkUpdate = attr: drv:
-                if isOurUpdate attr drv
-                then let
-                  injectArgs = cmd:
-                    lib.replaceString "/bin/nix-update" ''/bin/nix-update "--flake" "--commit" "${attr}"''
-                    (toString cmd);
-
-                  cmd = injectArgs (lib.escapeShellArgs (lib.toList (drv.updateScript.command or drv.updateScript)));
-                in ''
-                  update_${attr}() {
-                    ${cmd}
-                  }
-                ''
-                else "";
-
-              isOurUpdate = _: drv: let
-                passthru = drv.passthru or {};
-                updatePos = builtins.unsafeGetAttrPos "updateScript" passthru;
-              in
-                updatePos != null && lib.hasPrefix (toString ./.) updatePos.file;
-              updatableAttrs = lib.attrNames (lib.filterAttrs isOurUpdate config.legacyPackages);
-            in
-              lib.getExe (pkgs.writeShellScriptBin "update" ''
-                set -euo pipefail
-
-                ${lib.concatStringsSep "\n" (lib.mapAttrsToList mkUpdate config.legacyPackages)}
-
-                updatable_attrs=(${lib.concatMapStringsSep " " lib.escapeShellArg updatableAttrs})
-
-                git_bin=${lib.escapeShellArg (lib.getExe pkgs.gitMinimal)}
-                repo_root="$("$git_bin" rev-parse --show-toplevel)"
-                cd "$repo_root"
-
-                worktree_status() {
-                  "$git_bin" -C "$repo_root" status --porcelain=v1 --untracked-files=all
-                }
-
-                status="$(worktree_status)"
-                if [[ -n "$status" ]]; then
-                  echo "error: package updates require a clean worktree" >&2
-                  exit 1
-                fi
-
-                run_update() {
-                  local attr="$1"
-                  local status
-                  "update_$attr"
-
-                  status="$(worktree_status)"
-                  if [[ -n "$status" ]]; then
-                    echo "error: updater '$attr' left the worktree dirty" >&2
-                    exit 1
-                  fi
-                }
-
-                if [ "$#" -eq 0 ]; then
-                  for attr in "''${updatable_attrs[@]}"; do
-                    run_update "$attr"
-                  done
-                else
-                  for pattern in "$@"; do
-                    if [[ "$pattern" == *[\*\?\[]* ]]; then
-                      matched=0
-                      for attr in "''${updatable_attrs[@]}"; do
-                        if [[ "$attr" == $pattern ]]; then
-                          run_update "$attr"
-                          matched=1
-                        fi
-                      done
-                      if [ "$matched" -eq 0 ]; then
-                        echo "error: no packages matched '$pattern'" >&2
-                        exit 1
-                      fi
-                    else
-                      if declare -F "update_$pattern" >/dev/null; then
-                        run_update "$pattern"
-                      else
-                        echo "error: unknown or non-updatable attr '$pattern'" >&2
-                        exit 1
-                      fi
-                    fi
-                  done
-                fi
-              '');
+            program = lib.getExe updateApp;
             meta.description = "Updates packages and overlays for this flake.";
           };
         };
@@ -256,14 +260,23 @@
               touch $out
             '';
 
-            mypy = let
-              python = pkgs.python3.withPackages (ps: [ps.mypy ps.httpx ps.mpyq]);
-            in
-              pkgs.runCommandLocal "mypy-check" {} ''
-                export MYPY_CACHE_DIR="$(mktemp -d)"
-                ${python}/bin/mypy --config-file ${self}/mypy.ini ${self}
-                touch $out
-              '';
+            # `nix flake check` skips these outputs as unknown. Only their
+            # drvPaths are written, so the check doesn't build their closures.
+            eval-configurations = pkgs.writeText "eval-configurations" (builtins.unsafeDiscardStringContext (lib.concatLines (
+              lib.mapAttrsToList (_: c: c.config.system.build.toplevel.drvPath) self.darwinConfigurations
+              ++ lib.mapAttrsToList (_: c: c.activationPackage.drvPath) self.homeConfigurations
+            )));
+
+            formatting = pkgs.runCommandLocal "formatting-check" {} ''
+              ${lib.getExe pkgs.alejandra} --check ${self}
+              touch $out
+            '';
+
+            mypy = pkgs.runCommandLocal "mypy-check" {} ''
+              export MYPY_CACHE_DIR="$(mktemp -d)"
+              ${mypyPython}/bin/mypy --config-file ${self}/mypy.ini ${self}
+              touch $out
+            '';
 
             # Enforce the fetched patch conventions in docs/patches.md.
             patch-urls = pkgs.runCommandLocal "patch-urls-check" {} ''
@@ -297,7 +310,12 @@
             '';
 
             ruff = pkgs.runCommandLocal "ruff-check" {} ''
-              ${lib.getExe pkgs.ruff} check --config ${self}/ruff.toml ${self}
+              ${lib.getExe pkgs.ruff} check --no-cache --config ${self}/ruff.toml ${self}
+              touch $out
+            '';
+
+            ruff-format = pkgs.runCommandLocal "ruff-format-check" {} ''
+              ${lib.getExe pkgs.ruff} format --check --no-cache --config ${self}/ruff.toml ${self}
               touch $out
             '';
 
@@ -310,10 +328,13 @@
               ${lib.getExe pkgs.statix} check ${self} --config ${self}/statix.toml
               touch $out
             '';
+
+            # `nix flake check` doesn't build apps; building it here runs its shellcheck.
+            update-app = updateApp;
           };
 
         devShells.default = pkgs.mkShell {
-          packages = [pkgs.just pkgs.statix];
+          packages = [pkgs.alejandra pkgs.deadnix pkgs.just mypyPython pkgs.ruff pkgs.shellcheck pkgs.statix];
         };
       };
     };

@@ -3,6 +3,7 @@
 """
 Fetches and updates taglists based on https://github.com/Mic92/nix-update and nixpkgs update script.
 """
+
 import asyncio
 import hashlib
 import json
@@ -108,9 +109,7 @@ async def fetch_game_data(
     url = urlparse(link.attrib["href"])
     rev = url.path.rsplit("/", maxsplit=1)[-1]
 
-    taglist_url = (
-        f"https://raw.githubusercontent.com/loot/{repo}/{rev}/masterlist.yaml"
-    )
+    taglist_url = f"https://raw.githubusercontent.com/loot/{repo}/{rev}/masterlist.yaml"
     taglist_response = await client.get(taglist_url)
     taglist_response.raise_for_status()
 

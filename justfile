@@ -15,6 +15,7 @@ default:
 
 fmt:
     nix {{ NIX_FLAGS }} fmt .
+    nix {{ NIX_FLAGS }} develop --command ruff format .
 
 check *FLAGS:
     nix {{ NIX_FLAGS }} flake check {{ FLAGS }}

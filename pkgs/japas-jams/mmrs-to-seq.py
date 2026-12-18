@@ -67,9 +67,7 @@ def main(src: Path, out: Path) -> None:
     present = Counter(str(p.relative_to(music)) for p in music.rglob("*.mmrs"))
     if described != present:
         disagree = (described - present) + (present - described)
-        sys.exit(
-            f"error: z64songs.json and {music} disagree on {sorted(disagree)[:5]}"
-        )
+        sys.exit(f"error: z64songs.json and {music} disagree on {sorted(disagree)[:5]}")
 
     titles: dict[str, Path] = {}
     packed = 0
