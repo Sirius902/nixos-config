@@ -148,8 +148,19 @@ final: _: {
       GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
     };
 
+    # buildFHSEnv replaces /usr, hiding host /usr/share/fonts and breaking
+    # /etc/fonts/conf.d symlinks into /usr/share/fontconfig/conf.default.
+    fontsConf = final.makeFontsConf {
+      fontDirectories = [];
+      includes = [
+        "${final.fontconfig.out}/etc/fonts/conf.d"
+        "/etc/fonts/conf.d"
+      ];
+    };
+
     # Steam sources no login profile, so nothing has set these.
     setDefault = {
+      FONTCONFIG_FILE = "${fontsConf}";
       LOCALE_ARCHIVE = "${final.glibcLocalesUtf8}/lib/locale/locale-archive";
       SSL_CERT_FILE = "${final.cacert}/etc/ssl/certs/ca-bundle.crt";
     };

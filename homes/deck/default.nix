@@ -25,10 +25,17 @@
     pkgs.croc
     pkgs.nh
     pkgs.nix
+    pkgs.noto-fonts
+    pkgs.noto-fonts-cjk-sans
+    pkgs.noto-fonts-color-emoji
     pkgs.openmw
     pkgs.tes3mp
     (pkgs.discord-canary.override {withMoonlight = true;})
   ];
+
+  # Prebuild fontconfig caches for Nix fonts so buildFHSEnv apps (Discord) find
+  # fonts even though their FHS rootfs hides SteamOS's /usr/share/fonts.
+  fonts.fontconfig.enable = true;
 
   programs.firefox = {
     enable = true;
