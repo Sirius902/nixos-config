@@ -4,13 +4,13 @@
   fetchPypi,
   setuptools,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "xxtea";
   version = "3.7.0";
   pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
+    inherit (finalAttrs) pname version;
     hash = "sha256-KLofMmRrDT60POd04qgG9TFfE9qatYcHXv0docNwoFI=";
   };
 
@@ -23,4 +23,4 @@ buildPythonPackage rec {
     homepage = "https://github.com/ifduyue/xxtea";
     license = lib.licenses.bsd2;
   };
-}
+})

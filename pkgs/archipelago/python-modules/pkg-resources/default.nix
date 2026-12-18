@@ -7,14 +7,14 @@
   packaging,
   platformdirs,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pkg-resources";
   version = "80.9.0";
   format = "wheel";
 
   src = fetchPypi {
     pname = "setuptools";
-    inherit version;
+    inherit (finalAttrs) version;
     format = "wheel";
     dist = "py3";
     python = "py3";
@@ -32,7 +32,7 @@ buildPythonPackage rec {
       $out/${python.sitePackages}/setuptools \
       $out/${python.sitePackages}/_distutils_hack \
       $out/${python.sitePackages}/distutils-precedence.pth \
-      $out/${python.sitePackages}/setuptools-${version}.dist-info
+      $out/${python.sitePackages}/setuptools-${finalAttrs.version}.dist-info
   '';
 
   pythonImportsCheck = ["pkg_resources"];
@@ -41,5 +41,6 @@ buildPythonPackage rec {
     description = "Runtime pkg_resources module from the last setuptools release to ship it";
     homepage = "https://github.com/pypa/setuptools";
     license = lib.licenses.mit;
+    sourceProvenance = [lib.sourceTypes.binaryBytecode];
   };
-}
+})

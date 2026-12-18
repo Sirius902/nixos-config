@@ -5,14 +5,14 @@
   setuptools,
   setuptools-scm,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "setuptools-cmake-helper";
   version = "0.2.2";
   pyproject = true;
 
   src = fetchPypi {
     pname = "setuptools_cmake_helper";
-    inherit version;
+    inherit (finalAttrs) version;
     hash = "sha256-cndQC0LMvKo00slGoTOgpV6/Vvcqm/Bs78xokkG3a6c=";
   };
 
@@ -30,4 +30,4 @@ buildPythonPackage rec {
     homepage = "https://github.com/henriquegemignani/setuptools-cmake-helper";
     license = lib.licenses.asl20;
   };
-}
+})

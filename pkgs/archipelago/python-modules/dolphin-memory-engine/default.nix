@@ -8,14 +8,14 @@
   cython,
   cmake,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "dolphin-memory-engine";
   version = "1.3.1";
   pyproject = true;
 
   src = fetchPypi {
     pname = "dolphin_memory_engine";
-    inherit version;
+    inherit (finalAttrs) version;
     hash = "sha256-HCbjLMTVIQ+l/JGQ7vk8iNPgJiDKh6Ir+9h6a8YuK9s=";
   };
 
@@ -36,4 +36,4 @@ buildPythonPackage rec {
     homepage = "https://github.com/henriquegemignani/py-dolphin-memory-engine";
     license = lib.licenses.mit;
   };
-}
+})

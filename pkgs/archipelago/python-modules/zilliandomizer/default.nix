@@ -6,7 +6,7 @@
   setuptools-scm,
   typing-extensions,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "zilliandomizer";
   version = "0.9.1";
   pyproject = true;
@@ -25,7 +25,7 @@ buildPythonPackage rec {
 
   dependencies = [typing-extensions];
 
-  env.SETUPTOOLS_SCM_PRETEND_VERSION = version;
+  env.SETUPTOOLS_SCM_PRETEND_VERSION = finalAttrs.version;
 
   pythonImportsCheck = ["zilliandomizer"];
 
@@ -34,4 +34,4 @@ buildPythonPackage rec {
     homepage = "https://github.com/beauxq/zilliandomizer";
     license = lib.licenses.agpl3Only;
   };
-}
+})

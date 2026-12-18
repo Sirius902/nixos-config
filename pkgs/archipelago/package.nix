@@ -2,23 +2,22 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  python312,
+  python313,
   copyDesktopItems,
   makeDesktopItem,
-  makeWrapper,
+  makeBinaryWrapper,
   enemizer-cli,
   sni,
   nix-update-script,
   extraPythonPackages ? (_: []),
 }: let
-  python = python312.override {
+  python = python313.override {
     self = python;
     packageOverrides = pfinal: _: {
       asyncgui = pfinal.callPackage ./python-modules/asyncgui {};
       asynckivy = pfinal.callPackage ./python-modules/asynckivy {};
       dolphin-memory-engine = pfinal.callPackage ./python-modules/dolphin-memory-engine {};
       factorio-rcon-py = pfinal.callPackage ./python-modules/factorio-rcon-py {};
-      kivy = pfinal.callPackage ./python-modules/kivy {};
       kivymd = pfinal.callPackage ./python-modules/kivymd {};
       maseya-z3pr = pfinal.callPackage ./python-modules/maseya-z3pr {};
       pkg-resources = pfinal.callPackage ./python-modules/pkg-resources {};
@@ -83,13 +82,23 @@ in
       hash = "sha256-n6OOEmEC69FhtBUwMiiM8BZeEbbqWFbOgn+pglXuBgU=";
     };
 
-    patches = [./user-data-umask.patch];
+    patches = [
+      # Avoid copying read-only store permissions into the writable user data directory.
+      ./user-data-umask.patch
+    ];
 
     nativeBuildInputs = [
       copyDesktopItems
-      makeWrapper
+      makeBinaryWrapper
       pythonEnv
     ];
+
+    buildInputs = [
+      pythonEnv
+    ];
+
+    strictDeps = true;
+    __structuredAttrs = true;
 
     postPatch = ''
       requirementsHash=$(cat requirements.txt worlds/*/requirements.txt | sha256sum | cut -d' ' -f1)
@@ -160,16 +169,16 @@ in
 
       makeWrapper ${pythonEnv.interpreter} $out/bin/archipelago \
         --set-default SKIP_REQUIREMENTS_UPDATE 1 \
-        --add-flags "$out/share/archipelago/Launcher.py"
+        --add-flag "$out/share/archipelago/Launcher.py"
       makeWrapper ${pythonEnv.interpreter} $out/bin/archipelago-generate \
         --set-default SKIP_REQUIREMENTS_UPDATE 1 \
-        --add-flags "$out/share/archipelago/Generate.py"
+        --add-flag "$out/share/archipelago/Generate.py"
       makeWrapper ${pythonEnv.interpreter} $out/bin/archipelago-server \
         --set-default SKIP_REQUIREMENTS_UPDATE 1 \
-        --add-flags "$out/share/archipelago/MultiServer.py"
+        --add-flag "$out/share/archipelago/MultiServer.py"
       makeWrapper ${pythonEnv.interpreter} $out/bin/archipelago-text-client \
         --set-default SKIP_REQUIREMENTS_UPDATE 1 \
-        --add-flags "$out/share/archipelago/CommonClient.py"
+        --add-flag "$out/share/archipelago/CommonClient.py"
 
       install -Dm644 data/icon.png $out/share/icons/hicolor/512x512/apps/archipelago.png
 
@@ -194,35 +203,40 @@ in
     passthru = {
       updateScript = nix-update-script {};
 
-      tests.pytest = stdenv.mkDerivation {
-        name = "archipelago-pytest";
-        inherit (finalAttrs) src patches;
-        nativeBuildInputs = [
-          (python.withPackages (ps: requirements ps ++ [ps.pytest ps.pytest-xdist]))
-        ];
-        buildPhase = ''
-          runHook preBuild
+      tests.pytest = let
+        pytestEnv = python.withPackages (ps: requirements ps ++ [ps.pytest ps.pytest-xdist]);
+      in
+        stdenv.mkDerivation {
+          name = "archipelago-pytest";
+          inherit (finalAttrs) src patches;
+          strictDeps = true;
+          __structuredAttrs = true;
+          nativeBuildInputs = [pytestEnv];
+          buildInputs = [pytestEnv];
+          buildPhase = ''
+            runHook preBuild
 
-          export HOME=$TMPDIR SKIP_REQUIREMENTS_UPDATE=1
-          cythonize -b -i _speedups.pyx
-          python -c 'from settings import get_settings; get_settings()'
-          pytest -n auto \
-            --ignore=test/benchmark \
-            --ignore=test/cpp \
-            --ignore=test/hosting \
-            --ignore=test/webhost \
-            --ignore=test/webhost_customserver \
-            --ignore=worlds/factorio/test_file_validation.py
+            export HOME=$TMPDIR SKIP_REQUIREMENTS_UPDATE=1
+            cythonize -b -i _speedups.pyx
+            python -c 'from settings import get_settings; get_settings()'
+            pytest -n auto \
+              --ignore=test/benchmark \
+              --ignore=test/cpp \
+              --ignore=test/hosting \
+              --ignore=test/webhost \
+              --ignore=test/webhost_customserver \
+              --ignore=worlds/factorio/test_file_validation.py
 
-          runHook postBuild
-        '';
-        installPhase = "touch $out";
-      };
+            runHook postBuild
+          '';
+          installPhase = "touch $out";
+        };
     };
 
     meta = {
       description = "Multi-game randomizer and server";
       homepage = "https://archipelago.gg";
+      changelog = "https://github.com/ArchipelagoMW/Archipelago/releases/tag/${finalAttrs.src.tag}";
       license = lib.licenses.mit;
       mainProgram = "archipelago";
       sourceProvenance = [

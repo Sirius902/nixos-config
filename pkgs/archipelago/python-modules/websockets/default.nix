@@ -4,7 +4,7 @@
   fetchFromGitHub,
   setuptools,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "websockets";
   version = "13.1";
   pyproject = true;
@@ -12,7 +12,7 @@ buildPythonPackage rec {
   src = fetchFromGitHub {
     owner = "python-websockets";
     repo = "websockets";
-    tag = version;
+    tag = finalAttrs.version;
     hash = "sha256-Y0HDZw+H7l8+ywLLzFk66GNDCI0uWOZYypG86ozLo7c=";
   };
 
@@ -25,4 +25,4 @@ buildPythonPackage rec {
     homepage = "https://github.com/python-websockets/websockets";
     license = lib.licenses.bsd3;
   };
-}
+})

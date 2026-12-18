@@ -4,13 +4,13 @@
   fetchPypi,
   poetry-core,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "asyncgui";
   version = "0.6.3";
   pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
+    inherit (finalAttrs) pname version;
     hash = "sha256-Bd5JwiIRKNNTDwEN+YSR81Uxg+yJCdIFoMAlC+5dbgw=";
   };
 
@@ -23,4 +23,4 @@ buildPythonPackage rec {
     homepage = "https://github.com/asyncgui/asyncgui";
     license = lib.licenses.mit;
   };
-}
+})

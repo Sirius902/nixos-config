@@ -4,13 +4,13 @@
   fetchPypi,
   hatchling,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pymemoryeditor";
   version = "2.0.1";
   pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
+    inherit (finalAttrs) pname version;
     hash = "sha256-tIpHxeFVouVO1esIbVP4gOIqYPq2qS0a7pRjZwzp46U=";
   };
 
@@ -23,4 +23,4 @@ buildPythonPackage rec {
     homepage = "https://github.com/JeanExtreme002/PyMemoryEditor";
     license = lib.licenses.mit;
   };
-}
+})

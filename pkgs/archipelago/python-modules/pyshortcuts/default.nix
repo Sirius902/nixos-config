@@ -6,13 +6,13 @@
   setuptools-scm,
   charset-normalizer,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pyshortcuts";
   version = "1.9.7";
   pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
+    inherit (finalAttrs) pname version;
     hash = "sha256-vy8o1efl5dglNm/2MlG+VRiUbx4xpnK10X/BmQm3ifs=";
   };
 
@@ -30,4 +30,4 @@ buildPythonPackage rec {
     homepage = "https://github.com/newville/pyshortcuts";
     license = lib.licenses.mit;
   };
-}
+})
