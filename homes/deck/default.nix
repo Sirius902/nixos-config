@@ -6,7 +6,7 @@
   imports = [
     ../../modules/home/games/base.nix
     ../../modules/home/helix.nix
-    ../../modules/home/zellij.nix
+    ../../modules/home/zellij
 
     # Every `bin/` entry in the profile, not a list of games: what Steam's
     # launcher does is fatal to any nixpkgs wrapper script, and nearly every

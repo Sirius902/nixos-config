@@ -6,10 +6,10 @@
     ./zelda64recomp.nix
   ];
 
-  home.packages = with pkgs; [
-    archipelago
-    poptracker
-    rpcs3
-    xash3d-fwgs
+  home.packages = [
+    pkgs.archipelago
+    pkgs.poptracker
+    pkgs.rpcs3
+    pkgs.xash3d-fwgs
   ];
 }
