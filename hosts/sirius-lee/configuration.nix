@@ -6,7 +6,6 @@
 }: {
   imports = [
     ./hardware-configuration.nix
-    ./pipewire-crackle-fix.nix
     ../../modules/nixos/profiles/workstation.nix
   ];
 
