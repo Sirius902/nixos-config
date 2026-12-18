@@ -273,18 +273,13 @@
       )
     else {})
 
-  # glfw3-minecraft backs prismlauncher's "Use system installation of GLFW"
-  # tweak. GLFW 3.4 (release) aborts the whole game with SIGABRT the instant a
-  # file is dragged onto the window on Wayland: its wl_data_offer listener wires
-  # up only the `offer` event, leaving the v3 source_actions/action handlers
-  # NULL, so libwayland-client wl_abort()s on the first drag event.
-  # https://github.com/glfw/glfw/issues/2835
+  # Backs PrismLauncher's "Use system installation of GLFW" option.
   (_: prev: {
     glfw3-minecraft = prev.glfw3-minecraft.overrideAttrs (prevAttrs: {
       patches =
         (prevAttrs.patches or [])
         ++ [
-          ../patches/glfw3-minecraft/0001-wayland-fix-drag-and-drop-crash.patch
+          ../patches/glfw3-minecraft/wayland-fix-drag-and-drop-crash.patch
         ];
     });
   })
@@ -331,7 +326,7 @@
         ++ [
           (final.fetchpatch {
             name = "add-window-cycle.patch";
-            url = "https://github.com/Sirius902/gamescope/compare/2cfb4803984e8e4144805b57ebb5d38ea42bec13...63f7c6a83dce250b518afcb769203df69577bced.diff";
+            url = "https://github.com/ValveSoftware/gamescope/compare/2cfb4803984e8e4144805b57ebb5d38ea42bec13...63f7c6a83dce250b518afcb769203df69577bced.diff";
             hash = "sha256-2vi5EoCKMaKY+UMIWy9CooeN5YM+aPKH2UUNutsxdtM=";
           })
           # TODO(Sirius902) Drop once upstream stops recording symless keycodes as held, or
@@ -339,14 +334,20 @@
           # binding for the rest of the session -- gamescope's own and Steam's alike.
           (final.fetchpatch {
             name = "hotkey-fixes.patch";
-            url = "https://github.com/Sirius902/gamescope/compare/496c33f005d0529942c0cde2fb62f426eb163ee3...3f95899b0786a69e76420a31c8c0410c2f9b1fe0.diff";
+            url = "https://github.com/ValveSoftware/gamescope/compare/496c33f005d0529942c0cde2fb62f426eb163ee3...3f95899b0786a69e76420a31c8c0410c2f9b1fe0.diff";
             hash = "sha256-x09eSB0mUiI0idRy97mSQGlLkDSB3LBAGj9J+shxOlM=";
           })
         ];
 
-      # FUTURE(Sirius902) Disable fast math to fix blurriness on Wayland.
+      # TODO(Sirius902) Drop once upstream disables -ffast-math or fixes Wayland blurriness.
       # https://github.com/ValveSoftware/gamescope/issues/1622
-      NIX_CFLAGS_COMPILE = (prevAttrs.NIX_CFLAGS_COMPILE or []) ++ ["-fno-fast-math"];
+      env =
+        (prevAttrs.env or {})
+        // {
+          NIX_CFLAGS_COMPILE = final.lib.concatStringsSep " " (
+            final.lib.toList (prevAttrs.env.NIX_CFLAGS_COMPILE or []) ++ ["-fno-fast-math"]
+          );
+        };
 
       passthru =
         (prevAttrs.passthru or {})
@@ -355,10 +356,13 @@
         };
     });
 
-    gamescope-wsi = final.gamescope.override {
-      enableExecutable = false;
-      enableWsi = true;
-    };
+    gamescope-wsi =
+      (final.gamescope.override {
+        enableExecutable = false;
+        enableWsi = true;
+      }).overrideAttrs (prevAttrs: {
+        passthru = removeAttrs (prevAttrs.passthru or {}) ["updateScript"];
+      });
   })
 
   (final: prev: {
@@ -546,8 +550,7 @@
     });
 
     hlsdk-portable-opfor = prev.hlsdk-portable-opfor.overrideAttrs (prevAttrs: {
-      # NOTE(Sirius902) Patch this away, not sure why this check is here. This
-      # is not how the retail game behaves.
+      # NOTE(Sirius902) The retail M249 doesn't require being on the ground.
       postPatch =
         (prevAttrs.postPatch or "")
         + ''
