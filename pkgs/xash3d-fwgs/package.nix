@@ -33,13 +33,13 @@ in
       if buildServer
       then "xash-dedicated"
       else "xash3d-fwgs";
-    version = "0-unstable-2026-12-17";
+    version = "0-unstable-2026-12-18";
 
     src = fetchFromGitHub {
       owner = "FWGS";
       repo = "xash3d-fwgs";
-      rev = "632197d5dbacbf493a18bdaf70f5a7a5fe97a147";
-      hash = "sha256-vHL/w/E2T4Yk5h4q6c8sy6VavbVfO5ACEciXqNUlZ0w=";
+      rev = "8bf7e770d8ca5d78392c5f7543dfbbd4a390ad3c";
+      hash = "sha256-31PnaXxZPNvQ+C4unzxnTzQ+4LORgf72YFFYYxL2OyE=";
       postCheckout = ''
         cd $out/3rdparty
         git submodule update --init --recursive \
