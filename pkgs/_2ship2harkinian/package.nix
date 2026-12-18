@@ -120,13 +120,13 @@ stdenv.mkDerivation (finalAttrs: let
   };
 in {
   pname = "2ship2harkinian";
-  version = "5.0.1-unstable-2026-11-02";
+  version = "5.0.1-unstable-2026-12-01";
 
   src = fetchFromGitHub {
     owner = "HarbourMasters";
     repo = "2ship2harkinian";
-    rev = "fd9fb03bdeb1f89541d1d3bf99cdb0677f21edc6";
-    hash = "sha256-zMJzRj+XFscqSPFqM3H44rmK3OByoMfMCL2FsYg4/VU=";
+    rev = "99a989d7a697ee551b2ba8bcc12f6624ad2eabf0";
+    hash = "sha256-eHOnpb8ura5yK9/TgPh5wm6psv/Dt60xQmZrIAO4gUA=";
     fetchSubmodules = true;
     deepClone = true;
     postFetch = ''
