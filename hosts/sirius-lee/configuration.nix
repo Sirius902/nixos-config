@@ -31,8 +31,6 @@
     gpu = "amdgpu";
   };
 
-  my.rnnoise.micNodeName = "alsa_input.usb-HP__Inc_HyperX_SoloCast-00.iec958-stereo";
-
   services.flatpak.enable = true;
   programs.librepods.enable = true;
   # TODO(Sirius902) Drop once librepods drops its cap_net_admin GUI wrapper or

@@ -18,8 +18,6 @@
     cpu = "intel";
   };
 
-  my.rnnoise.micNodeName = "alsa_input.usb-Razer_Inc_Razer_Seiren_Mini_UC2306L03301805-00.mono-fallback";
-
   services.displayManager.noctalia-greeter.passwordlessSyncUsers = ["chris"];
 
   programs.zsh.enable = true;

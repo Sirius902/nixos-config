@@ -7,7 +7,7 @@
 }: let
   cfg = config.my.desktop;
 in {
-  imports = [./rnnoise.nix];
+  imports = [./mic-processing.nix];
 
   options.my.desktop.enable = lib.mkEnableOption "desktop environment";
 
@@ -69,6 +69,7 @@ in {
       alsa.support32Bit = true;
       pulse.enable = true;
     };
+    my.micProcessing.enable = lib.mkDefault true;
 
     # NOTE(Sirius902) Force SDL applications to use PulseAudio instead of
     # native PipeWire so that Discord's PulseAudio-based stream capture can
