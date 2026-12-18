@@ -101,6 +101,7 @@ in {
       packages = [
         pkgs.nerd-fonts.jetbrains-mono
         pkgs.noto-fonts-cjk-sans
+        pkgs.noto-fonts-cjk-serif
       ];
 
       fontconfig = {
@@ -149,9 +150,12 @@ in {
           wrapProgram $out/bin/vlc \
             --prefix QT_PLUGIN_PATH : "${pkgs.adwaita-qt}/${pkgs.qt5.qtbase.qtPluginPrefix}" \
             --set QT_STYLE_OVERRIDE adwaita-dark
-          rm $out/share/applications/vlc.desktop
-          substitute ${pkgs.vlc}/share/applications/vlc.desktop $out/share/applications/vlc.desktop \
-            --replace-fail "${pkgs.vlc}" "$out"
+          for desktop in ${pkgs.vlc}/share/applications/vlc*.desktop; do
+            name=$(basename "$desktop")
+            rm "$out/share/applications/$name"
+            substitute "$desktop" "$out/share/applications/$name" \
+              --replace-fail "${pkgs.vlc}" "$out"
+          done
         '';
       })
       pkgs.wl-clipboard
