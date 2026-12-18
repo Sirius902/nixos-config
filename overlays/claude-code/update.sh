@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i bash -p curl gitMinimal jq coreutils
+#!nix-shell -i bash -p curl diffutils gitMinimal jq coreutils
 # shellcheck shell=bash
 
 set -euo pipefail
@@ -65,7 +65,13 @@ if cmp --silent "$manifest_temp" "$manifest_file"; then
 fi
 
 mv "$manifest_temp" "$manifest_file"
-git -C "$repo_root" commit --only \
-  --message "claude-code: $old_version -> $version" \
-  --message "Changelog: https://github.com/anthropics/claude-code/blob/v$version/CHANGELOG.md" \
-  -- overlays/claude-code/manifest.zst.json
+if [[ "$old_version" == "$version" ]]; then
+  git -C "$repo_root" commit --only \
+    --message "claude-code: refresh $version pins" \
+    -- overlays/claude-code/manifest.zst.json
+else
+  git -C "$repo_root" commit --only \
+    --message "claude-code: $old_version -> $version" \
+    --message "Changelog: https://github.com/anthropics/claude-code/blob/v$version/CHANGELOG.md" \
+    -- overlays/claude-code/manifest.zst.json
+fi
