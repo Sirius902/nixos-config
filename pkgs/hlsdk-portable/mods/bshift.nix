@@ -23,4 +23,10 @@ hlsdk-portable.overrideAttrs (prevAttrs: {
         ];
       };
     };
+
+  meta =
+    (prevAttrs.meta or {})
+    // {
+      description = "Half-Life: Blue Shift game libraries for Xash3D FWGS";
+    };
 })

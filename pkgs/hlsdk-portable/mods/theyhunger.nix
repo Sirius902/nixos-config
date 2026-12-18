@@ -23,4 +23,10 @@ hlsdk-portable.overrideAttrs (prevAttrs: {
         ];
       };
     };
+
+  meta =
+    (prevAttrs.meta or {})
+    // {
+      description = "They Hunger game libraries for Xash3D FWGS";
+    };
 })

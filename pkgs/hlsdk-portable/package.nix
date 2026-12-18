@@ -23,9 +23,12 @@ stdenv.mkDerivation (finalAttrs: {
     wafHook
   ];
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   dontAddPrefix = true;
 
-  wafConfigureFlags = ["-T release"] ++ lib.optionals stdenv.buildPlatform.is64bit ["-8"];
+  wafConfigureFlags = ["-T" "release"] ++ lib.optionals stdenv.hostPlatform.is64bit ["-8"];
 
   wafInstallFlags = ["--destdir=${placeholder "out"}/lib/${finalAttrs.pname}"];
 

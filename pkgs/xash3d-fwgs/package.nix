@@ -28,8 +28,11 @@
     then "xash"
     else "xash3d";
 in
-  stdenv.mkDerivation {
-    pname = "xash3d-fwgs";
+  stdenv.mkDerivation (finalAttrs: {
+    pname =
+      if buildServer
+      then "xash-dedicated"
+      else "xash3d-fwgs";
     version = "0-unstable-2026-12-17";
 
     src = fetchFromGitHub {
@@ -79,11 +82,15 @@ in
         libx11
       ];
 
+    strictDeps = true;
+    __structuredAttrs = true;
+
     dontAddPrefix = true;
 
     wafConfigureFlags =
       [
-        "-T release"
+        "-T"
+        "release"
       ]
       ++ lib.optionals buildServer [
         "-d"
@@ -91,24 +98,23 @@ in
       ++ lib.optionals (!buildServer) [
         "--sdl-use-pkgconfig"
       ]
-      ++ lib.optionals stdenv.buildPlatform.is64bit ["-8"];
+      ++ lib.optionals stdenv.hostPlatform.is64bit ["-8"];
 
-    wafInstallFlags = ["--destdir=${placeholder "out"}/lib/xash3d-fwgs"];
+    wafInstallFlags = ["--destdir=${placeholder "out"}/lib/${finalAttrs.pname}"];
 
     postInstall =
       ''
         mkdir -p $out/bin
-        mv $out/lib/xash3d-fwgs/${exe} $out/bin/${exe}-unwrapped
-        makeWrapper $out/bin/${exe}-unwrapped $out/bin/${exe} \
-          --set XASH3D_RODIR $out/lib/xash3d-fwgs \
-          --run "export XASH3D_BASEDIR=\$HOME/.xash3d/" \
+        makeWrapper $out/lib/${finalAttrs.pname}/${exe} $out/bin/${exe} \
+          --set XASH3D_RODIR $out/lib/${finalAttrs.pname} \
+          --run 'export XASH3D_BASEDIR="''${XASH3D_BASEDIR:-$HOME/.xash3d/}"' \
           --prefix ${
           if stdenv.hostPlatform.isDarwin
           then "DYLD_LIBRARY_PATH"
           else "LD_LIBRARY_PATH"
-        } : "$out/lib/xash3d-fwgs"
+        } : "$out/lib/${finalAttrs.pname}"
       ''
-      + lib.concatLines (lib.map (sdk: "cp -TR ${sdk}/lib/${sdk.pname}/${sdk.modDir} $out/lib/xash3d-fwgs/${sdk.modDir}") sdks);
+      + lib.concatLines (lib.map (sdk: "cp -TR ${sdk}/lib/${sdk.pname}/${sdk.modDir} $out/lib/${finalAttrs.pname}/${sdk.modDir}") sdks);
 
     passthru.updateScript = nix-update-script {
       extraArgs = [
@@ -125,4 +131,4 @@ in
       maintainers = with lib.maintainers; [sirius902];
       mainProgram = exe;
     };
-  }
+  })
