@@ -453,12 +453,12 @@
 
   (final: prev: {
     dolphin-emu = prev.dolphin-emu.overrideAttrs (prevAttrs: {
-      version = "2609a-unstable-2026-11-06";
+      version = "2609b-unstable-2026-12-14";
 
       src = prevAttrs.src.override {
         tag = null;
-        rev = "4a70679d0adcd17220568f5c18d2d4005eeea0a2";
-        hash = "sha256-SI3ZlqaORKTlz+SnGCIXKWT6i1pati1J4HJ6bIHymgI=";
+        rev = "a33da0457293a4eafff6f7f2aabd86c739f4b58c";
+        hash = "sha256-Qv3FI+iAT4oLfOTZhWJ8ukVBn7Ib5qbgxNmJVBH0vk8=";
 
         leaveDotGit = false;
         postFetch = ''
