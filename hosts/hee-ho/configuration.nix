@@ -17,6 +17,7 @@
   ];
 
   networking.hostId = "b0e08309";
+  networking.networkmanager.unmanaged = ["interface-name:enp6s0"];
 
   my.microvms = {
     owner = "chris";
