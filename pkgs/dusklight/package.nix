@@ -33,6 +33,8 @@
   zstd,
   xxhash,
   nlohmann_json,
+  nodtool,
+  rustPlatform,
   nix-update-script,
   # Options
   dawnVersion ? "v20260807.225922",
@@ -45,11 +47,18 @@
     darwin = "sha256-drh+u90TCMNzHbFOzjFW44+uPH5WRE+flvW0nW5rdwM=";
     linux = "sha256-UepkfyagQmv2DGt4BOkl8g4xX+TxGNd0IXV93Xbmca4=";
   },
+  # nixpkgs' nodtool only builds on Linux.
+  nodFromSource ? stdenv.hostPlatform.isLinux,
+  nodSrcHash ? "sha256-15gAlOCYgT7sNKG0FQHh/YnFLi/7YA5wtXGagh/5i/Y=",
+  nodCargoHash ? "sha256-AxjCefkC+EQf0WM7bKF7Hn7ToCBTROsowoffxIzLREE=",
   symgenVersion ? "1.3.6",
   symgenHashes ? {
     darwin = "sha256-a4NvT9flf8GYymv7PgFhUEyY8r4mIoGYSb/D8mXt9K8=";
     linux = "sha256-I2vFzUvaA6jdU6RTHv/x/sO80ZsJiQiTubb49a538EE=";
   },
+  symgenFromSource ? stdenv.hostPlatform.isLinux,
+  symgenSrcHash ? "sha256-QSUGZsqnR9I50crc/XC5TAKqoGiNswd+mXl702RJLsM=",
+  symgenCargoHash ? "sha256-LH6AC5vCpLHhjTP6GMhxczB+sQT0Y7z6D1VJRPdswDI=",
   funchookVersion ? "v1.1.3",
   funchookHash ? "sha256-u/RXMNyKL6L7p5gEFnAQTErPXXGKXv74jbYlBbG0Wy4=",
   capstoneVersion ? "4.0.2",
@@ -91,13 +100,23 @@
     stripRoot = false;
   };
 
+  nod = nodtool.overrideAttrs (_: prevAttrs: {
+    version = lib.removePrefix "v" nodVersion;
+    src = prevAttrs.src.override {
+      tag = nodVersion;
+      rev = null;
+      hash = nodSrcHash;
+    };
+    cargoHash = nodCargoHash;
+  });
+
   imguiRev = "v1.91.9b-docking";
   imguiUrl = "https://github.com/ocornut/imgui/archive/refs/tags/${imguiRev}.tar.gz";
 
   imgui-src = fetchFromGitHub {
     owner = "ocornut";
     repo = "imgui";
-    rev = imguiRev;
+    tag = imguiRev;
     hash = "sha256-mQOJ6jCN+7VopgZ61yzaCnt4R1QLrW7+47xxMhFRHLQ=";
   };
 
@@ -140,7 +159,7 @@
       fetchFromGitHub {
         owner = "kubo";
         repo = "funchook";
-        rev = funchookVersion;
+        tag = funchookVersion;
         hash = funchookHash;
         fetchSubmodules = true;
       };
@@ -148,7 +167,7 @@
   capstone-src = fetchFromGitHub {
     owner = "capstone-engine";
     repo = "capstone";
-    rev = capstoneVersion;
+    tag = capstoneVersion;
     hash = capstoneHash;
   };
 
@@ -170,11 +189,31 @@
           else symgenHashes.linux;
       };
 
-  # SYMGEN_PATH does not make the downloaded release executable itself.
   symgen =
     if symgenVersion == null
     then null
+    else if symgenFromSource
+    then
+      rustPlatform.buildRustPackage (finalAttrs: {
+        pname = "symgen";
+        version = symgenVersion;
+        src = fetchFromGitHub {
+          owner = "encounter";
+          repo = "symgen";
+          tag = "v${finalAttrs.version}";
+          hash = symgenSrcHash;
+        };
+        cargoHash = symgenCargoHash;
+        __structuredAttrs = true;
+        # build.rs shells out to `git rev-parse HEAD` to populate GIT_COMMIT_SHA.
+        postPatch = "rm build.rs";
+        env.GIT_COMMIT_SHA = "";
+        nativeBuildInputs = [pkg-config];
+        buildInputs = [zstd];
+        meta.mainProgram = "symgen";
+      })
     else
+      # SYMGEN_PATH does not make the downloaded release executable itself.
       runCommand "symgen-${symgenVersion}" {} ''
         install -Dm755 ${symgen-bin} $out/bin/symgen
       '';
@@ -321,6 +360,9 @@ in
       ]
       ++ [
         libjpeg
+      ]
+      ++ lib.optionals nodFromSource [
+        nod
       ];
 
     cmakeFlags =
@@ -341,20 +383,31 @@ in
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_XXHASH" "${xxhash.src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_FMT" "${fmt.src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_TRACY" "${tracy-src}")
+      ]
+      ++ lib.optionals (!nodFromSource) [
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_NOD_PREBUILT" "${nod-src}")
+      ]
+      ++ [
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_FREETYPE" "${freetype.src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_ZSTD" "${zstd.src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_SQLITE3" "${sqlite-src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_IMGUI" "${imgui-src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_RMLUI" "${rmlui-src}")
         (lib.cmakeFeature "AURORA_SDL3_PROVIDER" "system")
-        (lib.cmakeFeature "AURORA_NOD_PROVIDER" "package")
+        (lib.cmakeFeature "AURORA_NOD_PROVIDER" (
+          if nodFromSource
+          then "system"
+          else "package"
+        ))
         (lib.cmakeBool "BUILD_SHARED_LIBS" false)
         (lib.cmakeBool "CMAKE_CROSSCOMPILING" true)
         (lib.cmakeBool "CMAKE_BUILD_WITH_INSTALL_RPATH" true)
       ]
+      ++ lib.optionals nodFromSource [
+        (lib.cmakeFeature "AURORA_NOD_LINKAGE" "static")
+      ]
       ++ lib.optionals (symgenVersion != null) [
-        (lib.cmakeFeature "SYMGEN_PATH" "${symgen}/bin/symgen")
+        (lib.cmakeFeature "SYMGEN_PATH" ("${symgen}/bin/symgen"))
       ];
 
     # cxxopts' CXXOPTS_USE_UNICODE mode injects std::begin/end overloads for

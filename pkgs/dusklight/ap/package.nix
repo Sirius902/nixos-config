@@ -47,6 +47,8 @@ in
       darwin = "sha256-8ZEejxksVgShNKUVRCBYaLOp9x/qOC9pAeVrElQUGUk=";
       linux = "sha256-FVQWECVA2gWdc+n5OQ/Tvwn8z0qdgjSd1WlFt5HKOec=";
     };
+    nodSrcHash = "sha256-r8qDlOVxv5iKiFjJQrcBuL9HVoOM3yEjRVnQIMqaICs=";
+    nodCargoHash = "sha256-ttn/on9iaWbRVf1DJXlBtweEyuLS4PBIIJbOF6+cNIY=";
     symgenVersion = null;
     funchookVersion = null;
     rmluiUrl = "https://github.com/mikke89/RmlUi/archive/f9b8c9e2935d5df2c7dff2c190d3968e99b0c3dc.tar.gz";
