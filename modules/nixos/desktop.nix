@@ -48,11 +48,7 @@ in {
       };
     };
 
-    qt = {
-      enable = true;
-      platformTheme = "gnome";
-      style = "adwaita-dark";
-    };
+    qt.enable = true;
 
     services.printing.enable = true;
 
@@ -70,6 +66,11 @@ in {
     environment.sessionVariables = {
       SDL_AUDIODRIVER = "pulse";
       NIXOS_OZONE_WL = "1";
+      # NixOS's qt.platformTheme has no xdgdesktopportal option; "gnome"
+      # (qgnomeplatform-qt6) breaks Qt 6 StatusNotifier tray icons, and
+      # qt.style (QT_STYLE_OVERRIDE) breaks Qt Quick Controls 2 apps.
+      QT_QPA_PLATFORMTHEME = "xdgdesktopportal";
+      QT_QPA_SYSTEM_ICON_THEME = "Pop";
     };
 
     programs.appimage = {
@@ -128,7 +129,21 @@ in {
       pkgs.mission-center
       pkgs.ntfs3g
       pkgs.papers
-      pkgs.vlc
+      # TODO(Sirius902) Drop once VLC migrates from Qt 5 to Qt 6; Qt 5 predates
+      # Qt::ColorScheme and ignores org.freedesktop.appearance.color-scheme.
+      (pkgs.symlinkJoin {
+        name = "vlc-${pkgs.vlc.version}";
+        paths = [pkgs.vlc];
+        nativeBuildInputs = [pkgs.makeWrapper];
+        postBuild = ''
+          wrapProgram $out/bin/vlc \
+            --prefix QT_PLUGIN_PATH : "${pkgs.adwaita-qt}/${pkgs.qt5.qtbase.qtPluginPrefix}" \
+            --set QT_STYLE_OVERRIDE adwaita-dark
+          rm $out/share/applications/vlc.desktop
+          substitute ${pkgs.vlc}/share/applications/vlc.desktop $out/share/applications/vlc.desktop \
+            --replace-fail "${pkgs.vlc}" "$out"
+        '';
+      })
       pkgs.wl-clipboard
       pkgs.xclip
       pkgs.xwayland-satellite

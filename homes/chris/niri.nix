@@ -15,15 +15,6 @@ in {
       size = 16;
     };
 
-    xdg.configFile."systemd/user/xdg-desktop-portal-gtk.service.d/dark-theme.conf".text = ''
-      [Service]
-      Environment=GTK_THEME=Adwaita:dark
-    '';
-    xdg.configFile."systemd/user/xdg-desktop-portal-gnome.service.d/dark-theme.conf".text = ''
-      [Service]
-      Environment=GTK_THEME=Adwaita:dark
-    '';
-
     # TODO(Sirius902) noctalia's config watcher misses home-manager's atomic
     # symlink swaps; drop this nudge once it watches the directory instead of
     # the file inode.
@@ -357,7 +348,5 @@ in {
       "inode/directory" = "dev.noctalia.luciole.desktop";
       "inode/mount-point" = "dev.noctalia.luciole.desktop";
     };
-
-    xdg.configFile."niri-mimeapps.list".source = config.xdg.configFile."mimeapps.list".source;
   };
 }

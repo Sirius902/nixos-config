@@ -32,12 +32,12 @@ in {
 
     gtk = {
       enable = true;
-      gtk2.force = true;
       colorScheme = "dark";
-      theme = {
-        name = "Adwaita-dark";
-        package = pkgs.gnome-themes-extra;
+      iconTheme = {
+        name = "Pop";
+        package = pkgs.pop-icon-theme;
       };
+      gtk2.enable = false;
     };
 
     programs.zsh = {
