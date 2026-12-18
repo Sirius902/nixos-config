@@ -9,7 +9,10 @@
   src = prevAttrs.src.override {
     rev = null;
     tag = finalAttrs.version;
-    hash = "sha256-AUeb3IC05kWjt06SvcG9LtLAyrL+Q9drPzZqAYAgMxY=";
+    hash = "sha256-X974EEhlgzsyLO5yazF/w2v8UX+JdCZZktLdGdHPqK4=";
+    postCheckout = ''
+      git -C "$out" rev-parse --short=7 HEAD > "$out/GIT_COMMIT_HASH"
+    '';
   };
 
   postPatch =

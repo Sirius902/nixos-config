@@ -126,16 +126,8 @@ in {
     owner = "HarbourMasters";
     repo = "2ship2harkinian";
     rev = "99a989d7a697ee551b2ba8bcc12f6624ad2eabf0";
-    hash = "sha256-eHOnpb8ura5yK9/TgPh5wm6psv/Dt60xQmZrIAO4gUA=";
+    hash = "sha256-WyjXZwnRUSvrD51lQGnXEcAJwg5sMMA/88RKjeA9Xuc=";
     fetchSubmodules = true;
-    deepClone = true;
-    postFetch = ''
-      cd $out
-      git branch --show-current > GIT_BRANCH
-      git rev-parse --short=7 HEAD > GIT_COMMIT_HASH
-      (git describe --tags --abbrev=0 --exact-match HEAD 2>/dev/null || echo "") > GIT_COMMIT_TAG
-      rm -rf .git
-    '';
   };
 
   patches = [
@@ -173,8 +165,8 @@ in {
       nlohmann_json
       tinyxml-2
       spdlog
-      (lib.getDev libopus)
-      (lib.getDev opusfile)
+      libopus
+      opusfile
       libogg
       libvorbis
       bzip2
@@ -183,7 +175,6 @@ in {
       libGL
       libpulseaudio
       libx11
-      zenity
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
       glew
@@ -192,7 +183,8 @@ in {
   cmakeFlags =
     [
       (lib.cmakeBool "NON_PORTABLE" true)
-      (lib.cmakeFeature "CMAKE_INSTALL_PREFIX" "${placeholder "out"}/share/2ship2harkinian")
+      (lib.cmakeBool "FETCHCONTENT_FULLY_DISCONNECTED" true)
+      (lib.cmakeFeature "CMAKE_INSTALL_PREFIX" "${placeholder "out"}/share/${finalAttrs.pname}")
       (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_DR_LIBS" "${dr_libs}")
       (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_IMGUI" "${imgui'}")
       (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_LIBGFXD" "${libgfxd}")
@@ -214,7 +206,7 @@ in {
 
   dontAddPrefix = true;
 
-  # Linking fails without this
+  # Upstream passes non-literal format strings to printf-style calls.
   hardeningDisable = ["format"];
 
   preConfigure = ''
@@ -227,9 +219,9 @@ in {
 
   postPatch = ''
     substituteInPlace mm/src/boot/build.c.in \
-      --replace-fail "@CMAKE_PROJECT_GIT_BRANCH@" "$(cat GIT_BRANCH)" \
-      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_HASH@" "$(cat GIT_COMMIT_HASH)" \
-      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_TAG@" "$(cat GIT_COMMIT_TAG)"
+      --replace-fail "@CMAKE_PROJECT_GIT_BRANCH@" "" \
+      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_HASH@" "${lib.substring 0 7 finalAttrs.src.rev}" \
+      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_TAG@" ""
   '';
 
   postBuild = ''
@@ -240,51 +232,52 @@ in {
   postInstall =
     ''
       # Vendored dependency headers and static libs; not part of the package.
-      rm -r $out/share/2ship2harkinian/{include,lib}
+      rm -r $out/share/${finalAttrs.pname}/{include,lib}
     ''
     + lib.optionalString stdenv.hostPlatform.isLinux ''
       mkdir -p $out/bin
-      ln -s $out/share/2ship2harkinian/2s2h.elf $out/bin/2s2h
+      ln -s $out/share/${finalAttrs.pname}/2s2h.elf $out/bin/2s2h
       install -Dm644 ../mm/linux/2s2hIcon.png $out/share/icons/hicolor/512x512/apps/2s2h.png
     ''
     + lib.optionalString stdenv.hostPlatform.isDarwin ''
       # Recreate the macOS bundle (without using cpack)
       # We mirror the structure of the bundle distributed by the project
 
-      mkdir -p $out/Applications/2s2h.app/Contents
-      cp $src/mm/macosx/Info.plist.in $out/Applications/2s2h.app/Contents/Info.plist
+      mkdir -p $out/Applications/2s2h.app/Contents $out/bin
+      install -Dm644 $src/mm/macosx/Info.plist.in $out/Applications/2s2h.app/Contents/Info.plist
       substituteInPlace $out/Applications/2s2h.app/Contents/Info.plist \
         --replace-fail "@CMAKE_PROJECT_VERSION@" "${finalAttrs.version}"
 
-      # The install prefix is $out/share/2ship2harkinian and upstream installs
+      # The install prefix is $out/share/${finalAttrs.pname} and upstream installs
       # to DESTINATION ../MacOS and ../Resources, landing them in $out/share.
       mv $out/share/MacOS $out/Applications/2s2h.app/Contents/MacOS
+      ln -s $out/Applications/2s2h.app/Contents/MacOS/2s2h $out/bin/2s2h
 
       # The install prefix contains all resources that are in "Resources" in
       # the official bundle. We move them to the right place and symlink them
       # back, as that's where the game expects them.
       mv $out/share/Resources $out/Applications/2s2h.app/Contents/Resources
-      mv $out/share/2ship2harkinian/* $out/Applications/2s2h.app/Contents/Resources
-      rm -rf $out/share/2ship2harkinian
-      ln -s $out/Applications/2s2h.app/Contents/Resources $out/share/2ship2harkinian
+      mv $out/share/${finalAttrs.pname}/* $out/Applications/2s2h.app/Contents/Resources
+      rm -rf $out/share/${finalAttrs.pname}
+      ln -s $out/Applications/2s2h.app/Contents/Resources $out/share/${finalAttrs.pname}
 
-      cp -r ../build/macosx/2s2h.icns $out/Applications/2s2h.app/Contents/Resources/2s2h.icns
+      install -Dm644 ./macosx/2s2h.icns $out/Applications/2s2h.app/Contents/Resources/2s2h.icns
 
       # TODO(Sirius902) Drop once upstream's macOS bundle install places gamecontrollerdb.txt in Resources.
       install -Dm644 ${sdl_gamecontrollerdb}/share/gamecontrollerdb.txt \
         $out/Applications/2s2h.app/Contents/Resources/gamecontrollerdb.txt
     ''
     + ''
-      install -Dm644 -t $out/share/licenses/2ship2harkinian ../LICENSE
-      install -Dm644 -t $out/share/licenses/2ship2harkinian/OTRExporter ../OTRExporter/LICENSE
-      install -Dm644 -t $out/share/licenses/2ship2harkinian/ZAPDTR ../ZAPDTR/LICENSE
-      install -Dm644 -t $out/share/licenses/2ship2harkinian/libgfxd ${libgfxd}/LICENSE
-      install -Dm644 -t $out/share/licenses/2ship2harkinian/libultraship ../libultraship/LICENSE
-      install -Dm644 -t $out/share/licenses/2ship2harkinian/thread_pool ${thread_pool}/LICENSE.txt
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/OTRExporter ../OTRExporter/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/ZAPDTR ../ZAPDTR/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/libgfxd ${libgfxd}/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/libultraship ../libultraship/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/thread_pool ${thread_pool}/LICENSE.txt
     '';
 
   preFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
-    wrapProgram $out/share/2ship2harkinian/2s2h.elf --prefix PATH ":" ${lib.makeBinPath [zenity]}
+    wrapProgram $out/share/${finalAttrs.pname}/2s2h.elf --prefix PATH ":" ${lib.makeBinPath [zenity]}
   '';
 
   stripDebugList = lib.optionals stdenv.hostPlatform.isLinux ["share/${finalAttrs.pname}"];
@@ -308,19 +301,23 @@ in {
     ];
   };
 
-  meta = {
-    homepage = "https://github.com/HarbourMasters/2ship2harkinian";
-    description = "PC port of Majora's Mask with modern controls, widescreen, high-resolution, and more";
-    mainProgram = "2s2h";
-    platforms = lib.platforms.linux ++ lib.platforms.darwin;
-    maintainers = with lib.maintainers; [sirius902];
-    license = with lib.licenses; [
-      # OTRExporter, OTRGui, ZAPDTR, libultraship
-      mit
-      # 2 Ship 2 Harkinian
-      cc0
-      # Reverse engineering
-      unfree
-    ];
-  };
+  meta =
+    {
+      homepage = "https://github.com/HarbourMasters/2ship2harkinian";
+      description = "PC port of Majora's Mask with modern controls, widescreen, high-resolution, and more";
+      mainProgram = "2s2h";
+      platforms = lib.platforms.linux ++ lib.platforms.darwin;
+      maintainers = with lib.maintainers; [sirius902];
+      license = with lib.licenses; [
+        # OTRExporter, OTRGui, ZAPDTR, libultraship
+        mit
+        # 2 Ship 2 Harkinian
+        cc0
+        # Reverse engineering
+        unfree
+      ];
+    }
+    // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+      mainDarwinApp = "2s2h.app";
+    };
 })

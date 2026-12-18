@@ -156,16 +156,8 @@ in {
     owner = "jeromkiller";
     repo = "Shipwright_archipellago";
     rev = "aff37bfda895da98678e8a3f27e4e25868fc3dba";
-    hash = "sha256-lIolMkkuMtgMP2Egwj/9urHICpJvTB/Dbdf4vLYx4jo=";
+    hash = "sha256-wNSVJx+OvDvGiweeTD/vwIyVs3fCu5oZWr9GHauA5kg=";
     fetchSubmodules = true;
-    deepClone = true;
-    postFetch = ''
-      cd $out
-      git branch --show-current > GIT_BRANCH
-      git rev-parse --short=7 HEAD > GIT_COMMIT_HASH
-      (git describe --tags --abbrev=0 --exact-match HEAD 2>/dev/null || echo "") > GIT_COMMIT_TAG
-      rm -rf .git
-    '';
   };
 
   patches = [
@@ -190,6 +182,7 @@ in {
   nativeBuildInputs =
     [
       cmake
+      imagemagick
       ninja
       pkg-config
       python3
@@ -200,7 +193,6 @@ in {
       makeBinaryWrapper
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      imagemagick
       libicns
       darwin.autoSignDarwinBinariesHook
       fixDarwinDylibNames
@@ -216,8 +208,8 @@ in {
       nlohmann_json
       tinyxml-2
       spdlog
-      (lib.getDev libopus)
-      (lib.getDev opusfile)
+      libopus
+      opusfile
       libogg
       libvorbis
       bzip2
@@ -229,7 +221,6 @@ in {
       libGL
       libpulseaudio
       libx11
-      zenity
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
       glew
@@ -239,7 +230,8 @@ in {
     [
       (lib.cmakeBool "BUILD_REMOTE_CONTROL" true)
       (lib.cmakeBool "NON_PORTABLE" true)
-      (lib.cmakeFeature "CMAKE_INSTALL_PREFIX" "${placeholder "out"}/share/shipwright-ap")
+      (lib.cmakeBool "FETCHCONTENT_FULLY_DISCONNECTED" true)
+      (lib.cmakeFeature "CMAKE_INSTALL_PREFIX" "${placeholder "out"}/share/${finalAttrs.pname}")
       (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_DR_LIBS" "${dr_libs}")
       (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_IMGUI" "${imgui'}")
       (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_LIBGFXD" "${libgfxd}")
@@ -267,7 +259,7 @@ in {
 
   dontAddPrefix = true;
 
-  # Linking fails without this
+  # Upstream passes non-literal format strings to printf-style calls.
   hardeningDisable = ["format"];
 
   preConfigure = ''
@@ -280,9 +272,9 @@ in {
 
   postPatch = ''
     substituteInPlace soh/src/boot/build.c.in \
-      --replace-fail "@CMAKE_PROJECT_GIT_BRANCH@" "$(cat GIT_BRANCH)" \
-      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_HASH@" "$(cat GIT_COMMIT_HASH)" \
-      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_TAG@" "$(cat GIT_COMMIT_TAG)"
+      --replace-fail "@CMAKE_PROJECT_GIT_BRANCH@" "" \
+      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_HASH@" "${lib.substring 0 7 finalAttrs.src.rev}" \
+      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_TAG@" ""
 
     substituteInPlace soh/soh/OTRGlobals.h \
       --replace-fail 'const std::string appShortName = "soh";' 'const std::string appShortName = "soh-ap";'
@@ -296,19 +288,19 @@ in {
   postInstall =
     ''
       # Vendored dependency headers and static libs; not part of the package.
-      rm -r $out/share/shipwright-ap/{include,lib}
+      rm -r $out/share/${finalAttrs.pname}/{include,lib}
     ''
     + lib.optionalString stdenv.hostPlatform.isLinux ''
-      mkdir -p $out/bin
-      ln -s $out/share/shipwright-ap/soh.elf $out/bin/soh-ap
-      install -Dm644 ../soh/macosx/sohIcon.png $out/share/icons/hicolor/512x512/apps/soh-ap.png
+      mkdir -p $out/bin $out/share/icons/hicolor/512x512/apps
+      ln -s $out/share/${finalAttrs.pname}/soh.elf $out/bin/soh-ap
+      magick ../soh/macosx/sohIcon.png -resize 512x512 $out/share/icons/hicolor/512x512/apps/soh-ap.png
     ''
     + lib.optionalString stdenv.hostPlatform.isDarwin ''
       # Recreate the macOS bundle (without using cpack)
       # We mirror the structure of the bundle distributed by the project
 
-      mkdir -p $out/Applications/soh-ap.app/Contents
-      cp $src/soh/macosx/Info.plist.in $out/Applications/soh-ap.app/Contents/Info.plist
+      mkdir -p $out/Applications/soh-ap.app/Contents $out/bin
+      install -Dm644 $src/soh/macosx/Info.plist.in $out/Applications/soh-ap.app/Contents/Info.plist
       substituteInPlace $out/Applications/soh-ap.app/Contents/Info.plist \
         --replace-fail "@CMAKE_PROJECT_VERSION@" "${finalAttrs.version}" \
         --replace-fail \
@@ -321,19 +313,20 @@ in {
           "<string>~/Library/Application Support/com.shipofharkinian.soh</string>" \
           "<string>~/Library/Application Support/com.shipofharkinian.soh-ap</string>"
 
-      # The install prefix is $out/share/shipwright-ap and upstream installs to
+      # The install prefix is $out/share/${finalAttrs.pname} and upstream installs to
       # DESTINATION ../MacOS and ../Resources, which lands them in $out/share.
       mv $out/share/MacOS $out/Applications/soh-ap.app/Contents/MacOS
+      ln -s $out/Applications/soh-ap.app/Contents/MacOS/soh $out/bin/soh-ap
 
       # The install prefix contains all resources that are in "Resources" in
       # the official bundle. We move them to the right place and symlink them
       # back, as that's where the game expects them.
       mv $out/share/Resources $out/Applications/soh-ap.app/Contents/Resources
-      mv $out/share/shipwright-ap/* $out/Applications/soh-ap.app/Contents/Resources
-      rm -rf $out/share/shipwright-ap
-      ln -s $out/Applications/soh-ap.app/Contents/Resources $out/share/shipwright-ap
+      mv $out/share/${finalAttrs.pname}/* $out/Applications/soh-ap.app/Contents/Resources
+      rm -rf $out/share/${finalAttrs.pname}
+      ln -s $out/Applications/soh-ap.app/Contents/Resources $out/share/${finalAttrs.pname}
 
-      cp -r ../build/macosx/soh.icns $out/Applications/soh-ap.app/Contents/Resources/soh.icns
+      install -Dm644 ./macosx/soh.icns $out/Applications/soh-ap.app/Contents/Resources/soh.icns
 
       # TODO(Sirius902) Drop once upstream's macOS bundle install places gamecontrollerdb.txt in Resources.
       install -Dm644 ${sdl_gamecontrollerdb}/share/gamecontrollerdb.txt \
@@ -341,19 +334,19 @@ in {
     ''
     + ''
       # TODO(Sirius902) Uncomment when upstream adds a root LICENSE file.
-      # install -Dm644 -t $out/share/licenses/shipwright-ap ../LICENSE
+      # install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../LICENSE
       test ! -f ../LICENSE && test ! -f ../LICENSE.md \
         || (echo "upstream LICENSE exists now, install it!" && false)
 
-      install -Dm644 -t $out/share/licenses/shipwright-ap/OTRExporter ../OTRExporter/LICENSE
-      install -Dm644 -t $out/share/licenses/shipwright-ap/ZAPDTR ../ZAPDTR/LICENSE
-      install -Dm644 -t $out/share/licenses/shipwright-ap/libgfxd ${libgfxd}/LICENSE
-      install -Dm644 -t $out/share/licenses/shipwright-ap/libultraship ../libultraship/LICENSE
-      install -Dm644 -t $out/share/licenses/shipwright-ap/thread_pool ${thread_pool}/LICENSE.txt
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/OTRExporter ../OTRExporter/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/ZAPDTR ../ZAPDTR/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/libgfxd ${libgfxd}/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/libultraship ../libultraship/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/thread_pool ${thread_pool}/LICENSE.txt
     '';
 
   preFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
-    wrapProgram $out/share/shipwright-ap/soh.elf --prefix PATH ":" ${lib.makeBinPath [zenity]}
+    wrapProgram $out/share/${finalAttrs.pname}/soh.elf --prefix PATH ":" ${lib.makeBinPath [zenity]}
   '';
 
   stripDebugList = lib.optionals stdenv.hostPlatform.isLinux ["share/${finalAttrs.pname}"];
@@ -377,17 +370,21 @@ in {
     ];
   };
 
-  meta = {
-    homepage = "https://github.com/jeromkiller/Shipwright_archipellago";
-    description = "PC port of Ocarina of Time with modern controls, widescreen, high-resolution, and more";
-    mainProgram = "soh-ap";
-    platforms = lib.platforms.linux ++ lib.platforms.darwin;
-    maintainers = with lib.maintainers; [sirius902];
-    license = with lib.licenses; [
-      # OTRExporter, OTRGui, ZAPDTR, libultraship
-      mit
-      # Ship of Harkinian itself
-      unfree
-    ];
-  };
+  meta =
+    {
+      homepage = "https://github.com/jeromkiller/Shipwright_archipellago";
+      description = "PC port of Ocarina of Time with modern controls, widescreen, high-resolution, and more";
+      mainProgram = "soh-ap";
+      platforms = lib.platforms.linux ++ lib.platforms.darwin;
+      maintainers = with lib.maintainers; [sirius902];
+      license = with lib.licenses; [
+        # OTRExporter, OTRGui, ZAPDTR, libultraship
+        mit
+        # Ship of Harkinian itself
+        unfree
+      ];
+    }
+    // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+      mainDarwinApp = "soh-ap.app";
+    };
 })
