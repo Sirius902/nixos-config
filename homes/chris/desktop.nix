@@ -44,7 +44,8 @@ in {
       shellAliases.open = "xdg-open 2>/dev/null";
       initContent = ''
         launch() {
-          setsid --fork systemd-run --user --scope --collect --expand-environment=no "$@" </dev/null >/dev/null 2>&1
+          [ "$#" -gt 0 ] || return 1
+          setsid --fork systemd-run --user --scope --collect --expand-environment=no -- "$@" </dev/null >/dev/null 2>&1
           exit
         }
       '';
