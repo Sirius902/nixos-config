@@ -8,7 +8,7 @@
   materialyoucolor,
   pillow,
 }:
-buildPythonPackage {
+buildPythonPackage (_: {
   pname = "kivymd";
   version = "2.0.1.dev0-unstable-2024-08-20";
   pyproject = true;
@@ -34,4 +34,4 @@ buildPythonPackage {
     homepage = "https://github.com/kivymd/KivyMD";
     license = lib.licenses.mit;
   };
-}
+})

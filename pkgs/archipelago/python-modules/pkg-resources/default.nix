@@ -41,6 +41,6 @@ buildPythonPackage (finalAttrs: {
     description = "Runtime pkg_resources module from the last setuptools release to ship it";
     homepage = "https://github.com/pypa/setuptools";
     license = lib.licenses.mit;
-    sourceProvenance = [lib.sourceTypes.binaryBytecode];
+    sourceProvenance = [lib.sourceTypes.fromSource];
   };
 })

@@ -148,16 +148,29 @@ in
       mkdir -p $out/bin $out/share/archipelago
       cp -r . $out/share/archipelago
       rm -r \
+        $out/share/archipelago/.coveragerc \
         $out/share/archipelago/.dockerignore \
         $out/share/archipelago/.gitattributes \
         $out/share/archipelago/.github \
         $out/share/archipelago/.gitignore \
+        $out/share/archipelago/.run \
         $out/share/archipelago/Dockerfile \
         $out/share/archipelago/WebHost.py \
         $out/share/archipelago/WebHostLib \
+        $out/share/archipelago/_speedups.pyx \
+        $out/share/archipelago/_speedups.pyxbld \
+        $out/share/archipelago/ci-requirements.txt \
+        $out/share/archipelago/conftest.py \
         $out/share/archipelago/deploy \
         $out/share/archipelago/inno_setup.iss \
-        $out/share/archipelago/test
+        $out/share/archipelago/intset.h \
+        $out/share/archipelago/mypy.ini \
+        $out/share/archipelago/pytest.ini \
+        $out/share/archipelago/ruff.toml \
+        $out/share/archipelago/setup.py \
+        $out/share/archipelago/setup_constraints.txt \
+        $out/share/archipelago/test \
+        $out/share/archipelago/typings
 
       ln -s ${enemizer-cli}/lib/enemizer-cli $out/share/archipelago/EnemizerCLI
       mkdir $out/share/archipelago/SNI
@@ -185,7 +198,7 @@ in
       runHook postInstall
     '';
 
-    stripDebugList = ["share/archipelago"];
+    stripDebugList = ["bin" "share/archipelago"];
 
     desktopItems = [
       (makeDesktopItem {
@@ -219,7 +232,7 @@ in
             export HOME=$TMPDIR SKIP_REQUIREMENTS_UPDATE=1
             cythonize -b -i _speedups.pyx
             python -c 'from settings import get_settings; get_settings()'
-            pytest -n auto \
+            pytest -n "$NIX_BUILD_CORES" \
               --ignore=test/benchmark \
               --ignore=test/cpp \
               --ignore=test/hosting \

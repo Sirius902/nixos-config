@@ -1,6 +1,6 @@
 --- a/Utils.py
 +++ b/Utils.py
-@@ -198,11 +198,17 @@
+@@ -201,11 +201,17 @@
                      not filecmp.cmp(local_path("manifest.json"), user_path("manifest.json"), shallow=True):
                  import shutil
                  for dn in ("Players", "data/sprites", "data/lua"):
