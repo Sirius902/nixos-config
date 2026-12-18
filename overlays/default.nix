@@ -18,28 +18,6 @@
   (import ./graalvm-oracle)
   (import ./moonlight)
 
-  (final: prev: {
-    cosmic-comp = prev.cosmic-comp.overrideAttrs (prevAttrs: {
-      patches =
-        (prevAttrs.patches or [])
-        ++ [
-          # FUTURE(Sirius902) RDNA4 workaround: kind() delegation causes smithay to use
-          # the hardware cursor plane, triggering a kernel bug where commit_minimal_transition_state
-          # programs DCN cursor hardware with pitch=0.
-          # https://gitlab.freedesktop.org/drm/amd/-/issues/4970
-          # https://github.com/pop-os/cosmic-comp/issues/2361
-          ../patches/cosmic-comp/default-kind.patch
-          # FUTURE(Sirius902) Workaround for Wayland popups.
-          # https://github.com/pop-os/cosmic-comp/pull/2243
-          (final.fetchpatch {
-            name = "remove-popup-serial-check.patch";
-            url = "https://github.com/pop-os/cosmic-comp/commit/e334a29cc2a3bae0b13cd4668a22a72ea20a9229.diff";
-            hash = "sha256-kEKoS4eG1KsEAjCdyrPixkS3NjS+XPjmfEuhJ/ukrsQ=";
-          })
-        ];
-    });
-  })
-
   # Make NSO GameCube triggers digital for ship-like derivations.
   (final: prev:
     if prev.stdenv.hostPlatform.isLinux
