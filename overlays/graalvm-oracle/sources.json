@@ -1,0 +1,20 @@
+{
+  "version": "25.6.5.1",
+  "platforms": {
+    "aarch64-darwin": {
+      "name": "graalvm-jdk-25i6-25.0.5.1_macos-aarch64_bin.tar.gz",
+      "url": "https://gds.oracle.com/api/20220101/artifacts/41457729E5B44008A91356910F8219E6/content",
+      "hash": "sha256-XAGC+Av/AtqSZqmShgbmXqKsU6jNsZX7NoCXI3jk4ZI="
+    },
+    "aarch64-linux": {
+      "name": "graalvm-jdk-25i6-25.0.5.1_linux-aarch64_bin.tar.gz",
+      "url": "https://gds.oracle.com/api/20220101/artifacts/E25CE75067A2460E95EC823C57718F71/content",
+      "hash": "sha256-qgKUK6iohg4zBzeRnVt3woSJ/FZmHVAL2xQ2q5bRF5k="
+    },
+    "x86_64-linux": {
+      "name": "graalvm-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz",
+      "url": "https://gds.oracle.com/api/20220101/artifacts/B1AE3FA62E4D42888C5856CA8A376608/content",
+      "hash": "sha256-wlg2VznAIu4hibyD2scsNifzTLCwJmjkvTlpOA7VS2k="
+    }
+  }
+}
