@@ -6,6 +6,7 @@
   copyDesktopItems,
   makeDesktopItem,
   autoPatchelfHook,
+  wrapGAppsHook3,
   pkg-config,
   glib,
   gtk3,
@@ -24,7 +25,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     hash = "sha256-6jtMsRH4NXqmZr0ubcybz0grYLpx8eNNZXHatFWlCfM=";
   };
 
-  cargoBuildFlags = ["-p" "gcfeederd" "--no-default-features"];
+  buildNoDefaultFeatures = true;
+  cargoBuildFlags = ["-p" "gcfeederd"];
   cargoHash = "sha256-OHQnnYG1yK5kRWBJgdM87InCVzvAS2SXeMd283wlhfo=";
 
   # TODO(Sirius902) Drop once upstream fixes stick inversion rounding in these two tests.
@@ -37,6 +39,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     copyDesktopItems
     pkg-config
     autoPatchelfHook
+    wrapGAppsHook3
   ];
 
   runtimeDependencies = lib.optionals stdenv.hostPlatform.isLinux [
@@ -54,9 +57,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   __structuredAttrs = true;
 
   postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
-    mkdir -p $out/lib/udev/rules.d
-    cp rules/50-gcfeederd.rules $out/lib/udev/rules.d/
-
+    install -Dm644 rules/50-gcfeederd.rules $out/lib/udev/rules.d/50-gcfeederd.rules
     install -Dm644 crates/gcfeederd/resource/icon.png $out/share/pixmaps/gcfeederd.png
   '';
 
