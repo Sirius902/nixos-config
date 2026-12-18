@@ -29,6 +29,7 @@
   my.memory = {
     enable = true;
     ramGiB = 32;
+    arcMaxGiB = 6;
   };
 
   # Native test servers, reachable only over Tailscale; 32069 is hkmp. The
