@@ -11,6 +11,7 @@ final: prev: {
       ++ [
         # TODO(Sirius902) Drop once upstream moonlight has its own fixes for these.
         ../../patches/moonlight/fix-settings-entry-and-stale-finds.patch
+        ../../patches/moonlight/run-discord-scripts-in-document-order.patch
       ];
     pnpmDeps = prevAttrs.pnpmDeps.override {
       hash = "sha256-g1wlpbUlGwE3Chrry89gJX2+3+jY/jyXYwiAWAfoHlA=";
