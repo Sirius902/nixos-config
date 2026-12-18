@@ -3,7 +3,7 @@
   kytyps5_chenxiao,
   copyDesktopItems,
   makeDesktopItem,
-  makeWrapper,
+  makeShellWrapper,
   qt6,
 }:
 kytyps5_chenxiao.overrideAttrs (finalAttrs: prevAttrs: {
@@ -27,7 +27,7 @@ kytyps5_chenxiao.overrideAttrs (finalAttrs: prevAttrs: {
     prevAttrs.nativeBuildInputs
     ++ [
       copyDesktopItems
-      makeWrapper
+      makeShellWrapper
       qt6.wrapQtAppsHook
     ];
 
@@ -60,7 +60,16 @@ kytyps5_chenxiao.overrideAttrs (finalAttrs: prevAttrs: {
     fi
     switchArgs=()
     for switch in "''${switches[@]}"; do
-      switchArgs+=(--run "$switch")
+      if [[ "$switch" =~ ^export[[:space:]]+(KYTY_[A-Z0-9_]+)=\$\{(KYTY_[A-Z0-9_]+):-\"([^\"$\`\\]+)\"\}$ ]] \
+        && [[ "''${BASH_REMATCH[1]}" == "''${BASH_REMATCH[2]}" ]]; then
+        switchArgs+=(--set-default "''${BASH_REMATCH[1]}" "''${BASH_REMATCH[3]}")
+      elif [[ "$switch" =~ ^export[[:space:]]+(KYTY_[A-Z0-9_]+)=\"([^\"$\`\\]+)\"$ ]] \
+        || [[ "$switch" =~ ^export[[:space:]]+(KYTY_[A-Z0-9_]+)=([A-Za-z0-9_.,:/-]+)$ ]]; then
+        switchArgs+=(--set-default "''${BASH_REMATCH[1]}" "''${BASH_REMATCH[2]}")
+      else
+        echo "error: unsupported KYTY_ export syntax in tools/local/run_ds.sh: $switch" >&2
+        exit 1
+      fi
     done
 
     # Qt derives the Wayland app_id from the real executable's name.

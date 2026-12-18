@@ -3,7 +3,7 @@
   kytyps5,
   copyDesktopItems,
   makeDesktopItem,
-  makeWrapper,
+  makeShellWrapper,
   qt6,
 }:
 kytyps5.overrideAttrs (finalAttrs: prevAttrs: {
@@ -27,7 +27,7 @@ kytyps5.overrideAttrs (finalAttrs: prevAttrs: {
     prevAttrs.nativeBuildInputs
     ++ [
       copyDesktopItems
-      makeWrapper
+      makeShellWrapper
       qt6.wrapQtAppsHook
     ];
 

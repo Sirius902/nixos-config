@@ -85,15 +85,16 @@ in
 
     postPatch = ''
       check_pin() {
-        local name="$1" url="$2" expected="$3" actual
-        actual=$(sed -n "\|GIT_REPOSITORY $url|{n;s/^[[:space:]]*GIT_TAG[[:space:]]*\([0-9a-f]\{40\}\).*/\1/p}" 3rdparty/CMakeLists.txt)
+        local name="$1" url="$2" expected="$3" escaped_url actual
+        escaped_url=$(printf '%s\n' "$url" | sed 's/[][\.^$*|]/\\&/g')
+        actual=$(sed -n "\|GIT_REPOSITORY $escaped_url|{n;s/^[[:space:]]*GIT_TAG[[:space:]]*\([0-9a-f]\{40\}\).*/\1/p}" 3rdparty/CMakeLists.txt)
         if [[ "$actual" != "$expected" ]]; then
           echo "error: $name pin changed upstream: expected '$expected', got '$actual'" >&2
           echo "update $name in chenxiao.nix" >&2
           exit 1
         fi
       }
-      ${lib.concatLines (lib.mapAttrsToList (name: src: "check_pin ${name} ${src.gitRepoUrl} ${src.rev}") fetchContentSources)}
+      ${lib.concatLines (lib.mapAttrsToList (name: src: "check_pin ${lib.escapeShellArgs [name src.gitRepoUrl src.rev]}") fetchContentSources)}
 
       # The ffmpeg-core submodule downloads a prebuilt static FFmpeg at configure time.
       install -Dm644 ${./ffmpeg.cmake} 3rdparty/ffmpeg-core/CMakeLists.txt
@@ -111,7 +112,7 @@ in
         --replace-fail 'set(KYTY_GIT_REVISION "unknown")' 'set(KYTY_GIT_REVISION "${finalAttrs.src.rev}")'
 
       # The version banner's date is __DATE__, which clang takes from SOURCE_DATE_EPOCH.
-      export SOURCE_DATE_EPOCH=$(cat SOURCE_DATE_EPOCH)
+      export SOURCE_DATE_EPOCH="$(cat SOURCE_DATE_EPOCH)"
     '';
 
     preConfigure = ''
@@ -161,9 +162,9 @@ in
     installPhase = ''
       runHook preInstall
 
-      install -Dm755 kyty_emulator $out/share/${finalAttrs.pname}/kyty_emulator
+      install -Dm755 kyty_emulator $out/libexec/${finalAttrs.pname}/kyty_emulator
       mkdir -p $out/bin
-      ln -s ../share/${finalAttrs.pname}/kyty_emulator $out/bin/${finalAttrs.meta.mainProgram}
+      ln -s ../libexec/${finalAttrs.pname}/kyty_emulator $out/bin/${finalAttrs.meta.mainProgram}
 
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../LICENSE ../LICENSES/*
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/opus ${fetchContentSources.opus}/COPYING
@@ -172,7 +173,6 @@ in
     '';
 
     separateDebugInfo = true;
-    stripDebugList = ["share/${finalAttrs.pname}"];
 
     nativeInstallCheckInputs = [versionCheckHook];
     versionCheckProgramArg = "--help";
