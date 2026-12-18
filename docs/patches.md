@@ -76,9 +76,11 @@ rules carry over.
    This keeps naming uniform with the vendored patches under `patches/`, which
    are `.patch` files on disk. `name` sets the store path, not the hash.
 
-8. **Every entry carries a comment above it:**
+8. **Every workaround, backport, or non-obvious entry carries a comment above it:**
    `# <Imperative one-liner> <upstream PR/issue URL>`, or
-   `# TODO(Sirius902) <why>` when no upstream PR exists yet.
+   `# TODO(Sirius902) <why>` when no upstream PR exists yet. Permanent personal
+   feature patches whose `name` is self-explanatory (not intended for
+   upstreaming or later removal) need no comment.
 
 9. **Vendor into `patches/<pkg>/<name>.patch` instead of fetching** when the
    patch contains a file rename, a mode change, or a binary hunk, or when it is
@@ -96,6 +98,8 @@ nixpkgs itself is not patched with `fetchpatch`. `patches/nixpkgs/default.nix`
 declares a patch set, `patches/nixpkgs/update.py` replays it onto the tip of
 `nixos-unstable` and pushes the result to the `nixos-config` branch of
 `Sirius902/nixpkgs`, and `flake.nix` locks that branch as the `nixpkgs` input.
+The set may be empty, as rule 10 leaves it once every patch has landed; the
+branch then carries `nixos-unstable` unpatched, and `flake.nix` stays as it is.
 
 It is an input so patches to modules, `lib`, and nixpkgs' flake are visible
 during evaluation. Fixed entries follow rule 4, every entry follows rule 8,
@@ -144,8 +148,8 @@ line earlier, and Nix caches github ref-to-rev resolution for `tarball-ttl`.
 Objects are kept in `~/.cache/nixos-config/nixpkgs`, overridable with
 `NIXOS_CONFIG_NIXPKGS_CACHE`. The cache is disposable; the updater does not
 reset or clean it, and its fetches do not run automatic Git maintenance. Each
-replay uses a detached temporary worktree, removes it on success, and preserves
-it with a cleanup command on failure.
+replay uses a detached temporary worktree, removes it on success or non-conflict
+errors, and preserves it with a cleanup command on replay conflicts.
 
 `SKIP_NIXPKGS=1` makes the script a no-op, for a `just update` that should
 leave the branch alone.

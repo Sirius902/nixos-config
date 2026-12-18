@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,12 +19,21 @@ class Die(Exception):
     pass
 
 
+class Paused(Die):
+    pass
+
+
+def git_env() -> dict[str, str]:
+    return {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+
+
 def run(
     *args: str,
     capture: bool = False,
     check: bool = True,
     quiet: bool = False,
     stdin: str | None = None,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     sys.stdout.flush()
     return subprocess.run(
@@ -31,16 +41,29 @@ def run(
         check=check,
         text=True,
         input=stdin,
+        env=env,
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.DEVNULL if quiet else None,
     )
 
 
-REPO: Final = Path(
-    run("git", "rev-parse", "--show-toplevel", capture=True).stdout.strip()
-)
-SPEC_FILE: Final = REPO / "patches/nixpkgs/default.nix"
-PINS_FILE: Final = REPO / "patches/nixpkgs/pins.json"
+def run_bytes(
+    *args: str,
+    capture: bool = False,
+    check: bool = True,
+    quiet: bool = False,
+    stdin: bytes | None = None,
+) -> subprocess.CompletedProcess[bytes]:
+    sys.stdout.flush()
+    return subprocess.run(
+        args,
+        check=check,
+        input=stdin,
+        stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.DEVNULL if quiet else None,
+    )
+
+
 CACHE: Final = Path(
     os.environ.get("NIXOS_CONFIG_NIXPKGS_CACHE")
     or Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
@@ -52,6 +75,12 @@ SHA40: Final = re.compile("[0-9a-f]{40}")
 
 def git(repo: Path, *args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
     return run("git", "-C", str(repo), *args, **kwargs)
+
+
+def git_bytes(
+    repo: Path, *args: str, **kwargs: Any
+) -> subprocess.CompletedProcess[bytes]:
+    return run_bytes("git", "-C", str(repo), *args, **kwargs)
 
 
 def has_commit(repo: Path, rev: str) -> bool:
@@ -130,12 +159,13 @@ class Branch:
 @dataclass(frozen=True)
 class PatchFile:
     path: Path
+    repo_root: Path
 
     @property
     def name(self) -> str:
         return str(
-            self.path.relative_to(REPO)
-            if self.path.is_relative_to(REPO)
+            self.path.relative_to(self.repo_root)
+            if self.path.is_relative_to(self.repo_root)
             else self.path
         )
 
@@ -150,6 +180,7 @@ ReplayEntry = Commit | Range | PatchFile
 
 @dataclass(frozen=True)
 class Spec:
+    spec_file: Path
     upstream: str
     channel: str
     fork: str
@@ -157,15 +188,15 @@ class Spec:
     entries: tuple[Entry, ...]
 
 
-def read_spec() -> dict[str, Any]:
+def read_spec(spec_file: Path) -> dict[str, Any]:
     nix = ("nix", "--extra-experimental-features", "nix-command")
-    out = run(*nix, "eval", "--file", str(SPEC_FILE), "--json", capture=True)
+    out = run(*nix, "eval", "--file", str(spec_file), "--json", capture=True)
     spec: dict[str, Any] = json.loads(out.stdout)
     return spec
 
 
-def parse_spec() -> Spec:
-    raw = read_spec()
+def parse_spec(repo_root: Path, spec_file: Path) -> Spec:
+    raw = read_spec(spec_file)
     upstream = f"{raw['base']['owner']}/{raw['base']['repo']}"
 
     entries: list[Entry] = []
@@ -194,24 +225,22 @@ def parse_spec() -> Spec:
                 )
             )
         else:
-            entries.append(PatchFile(Path(patch["file"])))
-
-    if not entries:
-        raise Die(f"{SPEC_FILE} lists no patches")
+            entries.append(PatchFile(Path(patch["file"]), repo_root))
 
     return Spec(
+        spec_file=spec_file,
         upstream=upstream,
         channel=qualify_branch(raw["base"]["ref"]),
         fork=raw["fork"],
-        branch=raw["branch"],
+        branch=raw["branch"].removeprefix("refs/heads/"),
         entries=tuple(entries),
     )
 
 
-def read_pins() -> dict[str, Any]:
-    if not PINS_FILE.exists():
+def read_pins(pins_file: Path) -> dict[str, Any]:
+    if not pins_file.exists():
         return {}
-    pins: dict[str, Any] = json.loads(PINS_FILE.read_text())
+    pins: dict[str, Any] = json.loads(pins_file.read_text())
     return pins
 
 
@@ -222,17 +251,34 @@ def recorded_span(pins: dict[str, Any], key: str, source: str) -> Range | None:
     return Range(source, raw["base"], raw["head"])
 
 
-def ls_remote(source: str, ref: str) -> str | None:
-    listing = run(
-        "git",
-        "ls-remote",
-        url(source),
-        ref,
-        capture=True,
+MISSING_REPO_MARKERS: Final = (
+    "Repository not found",
+    "terminal prompts disabled",
+    "Authentication failed",
+)
+
+
+def ls_remote(source: str, ref: str, *, allow_missing_repo: bool = False) -> str | None:
+    result = subprocess.run(
+        ("git", "ls-remote", url(source), ref),
         check=False,
-        quiet=True,
-    ).stdout
-    return listing.split()[0] if listing else None
+        text=True,
+        capture_output=True,
+        env=git_env(),
+    )
+    if result.returncode != 0:
+        detail = result.stderr.strip()
+        if allow_missing_repo and any(
+            marker in detail for marker in MISSING_REPO_MARKERS
+        ):
+            return None
+        suffix = f": {detail}" if detail else ""
+        raise Die(f"git ls-remote {source} {ref} failed{suffix}")
+    for line in result.stdout.splitlines():
+        parts = line.split("\t", 1)
+        if len(parts) == 2 and parts[1] == ref:
+            return parts[0]
+    return None
 
 
 def fetch_rev(spec: Spec, repo: Path, source: str, rev: str) -> None:
@@ -241,11 +287,12 @@ def fetch_rev(spec: Spec, repo: Path, source: str, rev: str) -> None:
     if has_commit(repo, rev):
         return
     for candidate in dict.fromkeys((source, spec.upstream)):
+        filter_args = ("--filter=tree:0",) if candidate == spec.upstream else ()
         fetch = git(
             repo,
             "fetch",
             "--quiet",
-            "--filter=tree:0",
+            *filter_args,
             "--no-auto-maintenance",
             "--no-tags",
             "--no-write-fetch-head",
@@ -253,6 +300,7 @@ def fetch_rev(spec: Spec, repo: Path, source: str, rev: str) -> None:
             rev,
             check=False,
             quiet=True,
+            env=git_env(),
         )
         if fetch.returncode == 0 and has_commit(repo, rev):
             return
@@ -262,14 +310,15 @@ def fetch_rev(spec: Spec, repo: Path, source: str, rev: str) -> None:
     )
 
 
-def fetch_ref(repo: Path, source: str, ref: str, rev: str) -> None:
+def fetch_ref(spec: Spec, repo: Path, source: str, ref: str, rev: str) -> None:
     if has_commit(repo, rev):
         return
+    filter_args = ("--filter=tree:0",) if source == spec.upstream else ()
     fetched = git(
         repo,
         "fetch",
         "--quiet",
-        "--filter=tree:0",
+        *filter_args,
         "--no-auto-maintenance",
         "--no-tags",
         "--no-write-fetch-head",
@@ -277,6 +326,7 @@ def fetch_ref(repo: Path, source: str, ref: str, rev: str) -> None:
         ref,
         check=False,
         quiet=True,
+        env=git_env(),
     )
     if fetched.returncode != 0:
         raise Die(f"could not fetch {source} {ref}")
@@ -287,7 +337,7 @@ def fetch_ref(repo: Path, source: str, ref: str, rev: str) -> None:
 def resolve_pr(spec: Spec, entry: PullRequest, pins: dict[str, Any]) -> Range:
     head_ref = f"refs/pull/{entry.number}/head"
     merge_ref = f"refs/pull/{entry.number}/merge"
-    head = ls_remote(entry.source, head_ref)
+    head = ls_remote(entry.source, head_ref, allow_missing_repo=True)
     if head is None:
         recorded = recorded_span(pins, entry.key, entry.source)
         if recorded is None:
@@ -295,7 +345,7 @@ def resolve_pr(spec: Spec, entry: PullRequest, pins: dict[str, Any]) -> Range:
         print(f"  {entry.label} is gone; using its recorded span", file=sys.stderr)
         return recorded
 
-    merge = ls_remote(entry.source, merge_ref)
+    merge = ls_remote(entry.source, merge_ref, allow_missing_repo=True)
     if merge is None:
         recorded = recorded_span(pins, entry.key, entry.source)
         if recorded is not None and recorded.head == head:
@@ -306,8 +356,8 @@ def resolve_pr(spec: Spec, entry: PullRequest, pins: dict[str, Any]) -> Range:
             return recorded
         raise Die(f"{entry.label} has no merge ref; its base cannot be determined")
 
-    fetch_ref(CACHE, entry.source, head_ref, head)
-    fetch_ref(CACHE, entry.source, merge_ref, merge)
+    fetch_ref(spec, CACHE, entry.source, head_ref, head)
+    fetch_ref(spec, CACHE, entry.source, merge_ref, merge)
     parents = git(
         CACHE, "rev-list", "--parents", "-n1", merge, capture=True
     ).stdout.split()
@@ -317,7 +367,7 @@ def resolve_pr(spec: Spec, entry: PullRequest, pins: dict[str, Any]) -> Range:
 
 
 def resolve_branch(spec: Spec, entry: Branch, pins: dict[str, Any]) -> Range:
-    head = ls_remote(entry.source, entry.ref)
+    head = ls_remote(entry.source, entry.ref, allow_missing_repo=True)
     if head is None:
         recorded = recorded_span(pins, entry.key, entry.source)
         if recorded is None:
@@ -328,8 +378,8 @@ def resolve_branch(spec: Spec, entry: Branch, pins: dict[str, Any]) -> Range:
     against = ls_remote(spec.upstream, entry.against)
     if against is None:
         raise Die(f"{spec.upstream} has no {entry.against}")
-    fetch_ref(CACHE, entry.source, entry.ref, head)
-    fetch_ref(CACHE, spec.upstream, entry.against, against)
+    fetch_ref(spec, CACHE, entry.source, entry.ref, head)
+    fetch_ref(spec, CACHE, spec.upstream, entry.against, against)
     base = git(CACHE, "merge-base", against, head, capture=True).stdout.strip()
     return Range(entry.source, base, head)
 
@@ -353,8 +403,8 @@ def resolve_entries(
     return tuple(entries), spans
 
 
-def landed(repo: Path, patch: str) -> bool:
-    reverse = git(
+def landed(repo: Path, patch: bytes) -> bool:
+    reverse = git_bytes(
         repo,
         "apply",
         "--reverse",
@@ -367,21 +417,21 @@ def landed(repo: Path, patch: str) -> bool:
     return reverse.returncode == 0
 
 
-def paused(worktree: Path, what: str) -> Die:
-    return Die(
+def paused(worktree: Path, what: str) -> Paused:
+    return Paused(
         f"{what} did not apply; the replay is preserved in {worktree}\n"
         f"inspect it there, then remove it with:\n"
         f"git -C {shlex.quote(str(CACHE))} worktree remove --force "
-        f"{shlex.quote(str(worktree))}"
+        f"{shlex.quote(str(worktree))} && rmdir {shlex.quote(str(worktree.parent))}"
     )
 
 
 def pick(spec: Spec, repo: Path, source: str, rev: str) -> None:
-    patch = git(repo, "diff", f"{rev}^", rev, capture=True).stdout
+    patch = git_bytes(repo, "diff", "--binary", f"{rev}^", rev, capture=True).stdout
     if landed(repo, patch):
         raise Die(
             f"{source} {rev} is already in {spec.channel}; drop it from "
-            f"{SPEC_FILE} (docs/patches.md rule 10)"
+            f"{spec.spec_file} (docs/patches.md rule 10)"
         )
     print(f"  cherry-pick {rev}")
     if git(repo, "cherry-pick", rev, check=False).returncode != 0:
@@ -400,7 +450,19 @@ def pick_span(spec: Spec, repo: Path, span: Range) -> None:
     )
     revs = listing.stdout.split()
     if not revs:
-        raise Die(f"{span.label} adds no commits on top of {spec.channel}")
+        raise Die(f"{span.label} adds no commits on top of {span.base}")
+    # A later commit can rewrite lines an earlier one added, so only the net
+    # diff reverse-applies once the span has landed. Diff from the merge base:
+    # a PR's base is its merge ref's first parent, rarely an ancestor of head.
+    if len(revs) > 1:
+        span_patch = git_bytes(
+            repo, "diff", "--binary", f"{span.base}...{span.head}", capture=True
+        ).stdout
+        if landed(repo, span_patch):
+            raise Die(
+                f"{span.label} is already in {spec.channel}; drop it from "
+                f"{spec.spec_file} (docs/patches.md rule 10)"
+            )
     for rev in revs:
         pick(spec, repo, span.source, rev)
 
@@ -408,10 +470,10 @@ def pick_span(spec: Spec, repo: Path, span: Range) -> None:
 def apply_file(spec: Spec, repo: Path, patch: PatchFile) -> None:
     if not patch.path.exists():
         raise Die(f"{patch.name} does not exist")
-    if landed(repo, patch.path.read_text()):
+    if landed(repo, patch.path.read_bytes()):
         raise Die(
             f"{patch.name} is already in {spec.channel}; drop it from "
-            f"{SPEC_FILE} (docs/patches.md rule 10)"
+            f"{spec.spec_file} (docs/patches.md rule 10)"
         )
     print(f"  am {patch.name}")
     if git(repo, "am", "--3way", str(patch.path), check=False).returncode != 0:
@@ -432,14 +494,17 @@ def prepare_cache(spec: Spec) -> None:
             str(CACHE),
         )
         return
-    if git(
-        CACHE,
-        "rev-parse",
-        "--git-dir",
-        capture=True,
-        check=False,
-        quiet=True,
-    ).returncode != 0:
+    if (
+        git(
+            CACHE,
+            "rev-parse",
+            "--git-dir",
+            capture=True,
+            check=False,
+            quiet=True,
+        ).returncode
+        != 0
+    ):
         raise Die(f"{CACHE} exists but is not a Git repository")
 
 
@@ -461,36 +526,39 @@ def fetch_tree(source: str, ref: str, rev: str) -> str:
     with tempfile.TemporaryDirectory(prefix="nixos-config-nixpkgs-tree-") as root:
         repo = Path(root)
         run("git", "init", "--bare", "--quiet", str(repo))
-        if not has_commit(repo, rev):
-            fetched = git(
-                repo,
-                "fetch",
-                "--quiet",
-                "--depth=1",
-                "--no-auto-maintenance",
-                "--no-tags",
-                "--no-write-fetch-head",
-                url(source),
-                ref,
-                check=False,
-                quiet=True,
-            )
-            if fetched.returncode != 0:
-                raise Die(f"could not fetch {source} {ref}")
+        fetched = git(
+            repo,
+            "fetch",
+            "--quiet",
+            "--depth=1",
+            "--filter=tree:0",
+            "--no-auto-maintenance",
+            "--no-tags",
+            "--no-write-fetch-head",
+            url(source),
+            ref,
+            check=False,
+            quiet=True,
+            env=git_env(),
+        )
+        if fetched.returncode != 0:
+            raise Die(f"could not fetch {source} {ref}")
         if not has_commit(repo, rev):
             raise Die(f"{source} {ref} changed while it was being resolved; retry")
-        return git(repo, "rev-parse", f"{rev}^{{tree}}", capture=True).stdout.strip()
+        return git(repo, "log", "-1", "--format=%T", rev, capture=True).stdout.strip()
 
 
 def push(spec: Spec, repo: Path) -> None:
     remote = f"git@github.com:{spec.fork}.git"
-    branch = qualify_branch(spec.branch)
+    branch = f"refs/heads/{spec.branch}"
     remote_head = ls_remote(spec.fork, branch)
     if remote_head is not None:
         remote_tree = fetch_tree(spec.fork, branch, remote_head)
         local_tree = git(repo, "rev-parse", "HEAD^{tree}", capture=True).stdout.strip()
         if remote_tree == local_tree:
-            print(f"{spec.fork} {spec.branch} already holds this tree; nothing to push.")
+            print(
+                f"{spec.fork} {spec.branch} already holds this tree; nothing to push."
+            )
             return
 
     pushed = git(repo, "rev-parse", "HEAD", capture=True).stdout.strip()
@@ -502,15 +570,21 @@ def push(spec: Spec, repo: Path) -> None:
         "--atomic",
         "--force",
         remote,
-        f"HEAD:refs/heads/{spec.branch}",
+        f"HEAD:{branch}",
         f"HEAD:refs/tags/{pin}",
     )
 
 
 def update() -> None:
-    spec = parse_spec()
+    repo_root = Path(
+        run("git", "rev-parse", "--show-toplevel", capture=True).stdout.strip()
+    )
+    spec_file = repo_root / "patches/nixpkgs/default.nix"
+    pins_file = repo_root / "patches/nixpkgs/pins.json"
+
+    spec = parse_spec(repo_root, spec_file)
     prepare_cache(spec)
-    pins = read_pins()
+    pins = read_pins(pins_file)
 
     print(f"Fetching {spec.upstream} {spec.channel}.")
     base = ls_remote(spec.upstream, spec.channel)
@@ -525,11 +599,22 @@ def update() -> None:
         git(CACHE, "worktree", "add", "--quiet", "--detach", str(worktree), base)
         replay(spec, worktree, entries)
         push(spec, worktree)
+    except Paused:
+        raise
     except BaseException:
         if worktree.exists():
-            print(f"replay worktree preserved at {worktree}", file=sys.stderr)
-        else:
-            worktree_root.rmdir()
+            git(
+                CACHE,
+                "worktree",
+                "remove",
+                "--force",
+                str(worktree),
+                check=False,
+                quiet=True,
+            )
+        if worktree_root.exists():
+            shutil.rmtree(worktree_root, ignore_errors=True)
+            git(CACHE, "worktree", "prune", check=False, quiet=True)
         raise
     else:
         git(CACHE, "worktree", "remove", "--force", str(worktree))
@@ -541,11 +626,11 @@ def update() -> None:
     output = json.dumps(
         {"base": base, "spans": serialized_spans}, indent=2, sort_keys=True
     )
-    PINS_FILE.write_text(f"{output}\n")
+    pins_file.write_text(f"{output}\n")
 
 
 def main() -> None:
-    if os.environ.get("SKIP_NIXPKGS"):
+    if os.environ.get("SKIP_NIXPKGS") not in (None, "", "0"):
         print("SKIP_NIXPKGS is set; leaving the nixpkgs fork branch alone.")
         return
 

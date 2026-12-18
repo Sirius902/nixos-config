@@ -10,12 +10,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Final
+from typing import Any
 
 
 def run(
     *args: str,
     capture: bool = False,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     sys.stdout.flush()
     return subprocess.run(
@@ -23,43 +24,59 @@ def run(
         check=True,
         text=True,
         stdout=subprocess.PIPE if capture else None,
+        env=env,
     )
 
 
-REPO: Final = Path(
-    run("git", "rev-parse", "--show-toplevel", capture=True).stdout.strip()
-)
-SPEC_FILE: Final = REPO / "patches/nixpkgs/default.nix"
-
-KEEP: Final = int(os.environ.get("NIXOS_CONFIG_PIN_KEEP") or 30)
-
-
-def read_spec() -> dict[str, Any]:
+def read_spec(spec_file: Path) -> dict[str, Any]:
     nix = ("nix", "--extra-experimental-features", "nix-command")
-    out = run(*nix, "eval", "--file", str(SPEC_FILE), "--json", capture=True)
+    out = run(*nix, "eval", "--file", str(spec_file), "--json", capture=True)
     spec: dict[str, Any] = json.loads(out.stdout)
     return spec
 
 
 def prune(dry_run: bool) -> None:
-    if KEEP < 1:
+    raw_keep = os.environ.get("NIXOS_CONFIG_PIN_KEEP") or "30"
+    try:
+        keep = int(raw_keep)
+    except ValueError:
+        sys.exit(f"error: NIXOS_CONFIG_PIN_KEEP must be an integer (got {raw_keep!r})")
+    if keep < 1:
         sys.exit("error: NIXOS_CONFIG_PIN_KEEP must be positive")
 
-    spec = read_spec()
-    fork, branch = spec["fork"], spec["branch"]
+    repo = Path(run("git", "rev-parse", "--show-toplevel", capture=True).stdout.strip())
+    spec = read_spec(repo / "patches/nixpkgs/default.nix")
+    fork = spec["fork"]
+    branch = spec["branch"].removeprefix("refs/heads/")
     pattern = f"refs/tags/{branch}/pin-*"
 
     with tempfile.TemporaryDirectory() as tmp:
         git = ("git", "-C", tmp)
         run("git", "init", "--quiet", "--bare", tmp)
-        run(*git, "fetch", "--quiet", "--depth=1", f"https://github.com/{fork}.git",
-            f"+{pattern}:{pattern}")
+        run(
+            *git,
+            "fetch",
+            "--quiet",
+            "--no-auto-maintenance",
+            "--no-tags",
+            "--depth=1",
+            "--filter=tree:0",
+            f"https://github.com/{fork}.git",
+            f"+{pattern}:{pattern}",
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
 
-        refs = run(*git, "for-each-ref", "--sort=-creatordate", "--format=%(refname)",
-                   pattern, capture=True).stdout.split()
-        stale = refs[KEEP:]
+        refs = run(
+            *git,
+            "for-each-ref",
+            "--sort=-creatordate",
+            "--format=%(refname)",
+            pattern,
+            capture=True,
+        ).stdout.split()
+        stale = refs[keep:]
         if not stale:
-            print(f"{fork} has at most {KEEP} pin tags; nothing to prune.")
+            print(f"{fork} has at most {keep} pin tags; nothing to prune.")
             return
 
         for ref in stale:
@@ -68,8 +85,13 @@ def prune(dry_run: bool) -> None:
             print("--dry-run: nothing deleted.")
             return
 
-        run(*git, "push", "--atomic", f"git@github.com:{fork}.git",
-            *(f":{ref}" for ref in stale))
+        run(
+            *git,
+            "push",
+            "--atomic",
+            f"git@github.com:{fork}.git",
+            *(f":{ref}" for ref in stale),
+        )
         print(f"Deleted {len(stale)} pin tags from {fork}.")
 
 
