@@ -114,7 +114,14 @@ in
           else "LD_LIBRARY_PATH"
         } : "$out/lib/${finalAttrs.pname}"
       ''
-      + lib.concatLines (lib.map (sdk: "cp -TR ${sdk}/lib/${sdk.pname}/${sdk.modDir} $out/lib/${finalAttrs.pname}/${sdk.modDir}") sdks);
+      + lib.concatLines (lib.map (sdk:
+          ''
+            cp -TR --no-preserve=mode "${sdk}/lib/${sdk.pname}/${sdk.modDir}" "$out/lib/${finalAttrs.pname}/${sdk.modDir}"
+          ''
+          + lib.optionalString buildServer ''
+            rm -rf "$out/lib/${finalAttrs.pname}/${sdk.modDir}/cl_dlls"
+          '')
+        sdks);
 
     passthru.updateScript = nix-update-script {
       extraArgs = [
@@ -127,7 +134,7 @@ in
       homepage = "https://github.com/FWGS/xash3d-fwgs";
       description = "Xash3D FWGS engine";
       license = lib.licenses.gpl3Plus;
-      platforms = lib.platforms.all;
+      platforms = lib.platforms.linux ++ lib.platforms.darwin;
       maintainers = with lib.maintainers; [sirius902];
       mainProgram = exe;
     };

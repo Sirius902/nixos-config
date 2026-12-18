@@ -47,7 +47,7 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "https://github.com/FWGS/hlsdk-portable";
     description = "Portable crossplatform Half-Life SDK for GoldSource and Xash3D engines";
     license = lib.licenses.unfree;
-    platforms = lib.platforms.all;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
     maintainers = with lib.maintainers; [sirius902];
   };
 })
