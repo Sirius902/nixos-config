@@ -4,11 +4,11 @@
 }:
 hlsdk-portable.overrideAttrs (prevAttrs: {
   pname = prevAttrs.pname + "-opfor";
-  version = "0-unstable-2026-10-31";
+  version = "0-unstable-2026-12-12";
 
   src = prevAttrs.src.override {
-    rev = "0a58cc581f529eebab6f4fa9a2d9513572642446";
-    hash = "sha256-rUR1QwOwwDNlVl9HhXOptN2UFzVW9anX8uEfiR+7mqQ=";
+    rev = "57f61df1f7a39abaecad341118cc07b17379d421";
+    hash = "sha256-9cxFkerW4Ucpr/DFbY8ca9xf4UYWnfnieV9HihF75p8=";
   };
 
   passthru =
