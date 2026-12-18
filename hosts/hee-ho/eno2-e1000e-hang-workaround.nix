@@ -25,7 +25,7 @@
       state=/run/eno2-hang-watchdog.fails
       stamp="''${STATE_DIRECTORY:-/var/lib/eno2-hang-watchdog}/last-reboot"
       carrier=$(cat /sys/class/net/eno2/carrier 2>/dev/null || true)
-      gw=$(ip route show default dev eno2 2>/dev/null | awk '/default/{print $3; exit}' || true)
+      gw=$(ip route show default dev eno2 2>/dev/null | awk '$1 == "default" && $2 == "via" {print $3; exit}' || true)
       prev_fails=$(cat "$state" 2>/dev/null || echo 0)
       [[ $prev_fails =~ ^[0-9]+$ ]] || prev_fails=0
 
