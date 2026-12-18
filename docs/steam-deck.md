@@ -81,7 +81,7 @@ workstation imports.
 
 ## Troubleshooting the launchers
 
-`wrapForSteam` in `overlays/default.nix` generates them, and its comments carry
+`wrapForSteam` in `overlays/wrappers.nix` generates them, and its comments carry
 why each variable is set or unset. Check where a library resolved from rather
 than whether the game started — the neighbouring APIs fail soft, and a wrong
 `${mesa}` would too:
