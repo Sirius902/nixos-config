@@ -9,13 +9,13 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "darunias-joy";
-  version = "0-unstable-2026-11-02";
+  version = "0-unstable-2026-12-01";
 
   src = fetchFromGitHub {
     owner = "DaruniasJoy";
     repo = "OoT-Custom-Sequences";
-    rev = "a160126b6521627564feff8c5c7c8ada4523be53";
-    hash = "sha256-Ti0G71sGxjRI3fylCsLxVc3eVBOO2Ko3monXHqHslUw=";
+    rev = "86acf7cda9196c0001823ef52454767dc5841184";
+    hash = "sha256-0cZFyMe4K9IsYErDffCgOYxjskIsIAGeuc37XMRBHWo=";
   };
 
   nativeBuildInputs = [sequence-otrizer];
