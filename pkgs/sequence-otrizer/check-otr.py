@@ -45,7 +45,10 @@ def packable(tree: Path) -> int:
 
 def main(tree: Path, otr: Path) -> None:
     expected = packable(tree)
-    listfile = mpyq.MPQArchive(str(otr)).read_file("(listfile)").decode("utf-8")
+    raw_listfile = mpyq.MPQArchive(str(otr)).read_file("(listfile)")
+    if raw_listfile is None:
+        sys.exit(f"error: {otr} has no (listfile) entry")
+    listfile = raw_listfile.decode("utf-8")
     names = [line for line in listfile.replace("\r\n", "\n").split("\n") if line]
 
     if len(names) != expected:

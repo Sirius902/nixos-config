@@ -35,13 +35,15 @@ stdenv.mkDerivation (finalAttrs: let
     hash = "sha256-MU0cAeV7sZfxUo/1N8Om/h22DD9SORZvqAzRGZO8a+I=";
   };
 
+  libultrashipSrc = fetchFromGitHub {
+    owner = "Kenix3";
+    repo = "libultraship";
+    rev = "823d98f3dd5f7f82fb70a31c9ac1fc01ea584f5f";
+    hash = "sha256-AF+2pRe+wWC1KzLRoevbS7Cshap5emx9Hektdbjp3TY=";
+  };
+
   libultraship = applyPatches {
-    src = fetchFromGitHub {
-      owner = "Kenix3";
-      repo = "libultraship";
-      rev = "823d98f3dd5f7f82fb70a31c9ac1fc01ea584f5f";
-      hash = "sha256-AF+2pRe+wWC1KzLRoevbS7Cshap5emx9Hektdbjp3TY=";
-    };
+    src = libultrashipSrc;
     patches = [
       ./libultraship-source-date-epoch.patch
       ./libultraship-fmt-compile-time-check.patch
@@ -71,6 +73,8 @@ in {
   postPatch = ''
     cp -rT --no-preserve=mode ${zeldaOtrizer} ZeldaOTRizer
     cp -rT --no-preserve=mode ${otrizer} ZeldaOTRizer/OTRizer
+    grep -qF "GIT_TAG ${libultrashipSrc.rev}" ZeldaOTRizer/OTRizer/CMakeLists.txt \
+      || { echo "stale libultraship pin" >&2; exit 1; }
   '';
 
   nativeBuildInputs = [
@@ -117,10 +121,10 @@ in {
 
     install -Dm755 SequenceOTRizer -t $out/bin
 
-    install -Dm644 -t $out/share/licenses/sequence-otrizer ../LICENSE
-    install -Dm644 -t $out/share/licenses/sequence-otrizer/ZeldaOTRizer ../ZeldaOTRizer/LICENSE
-    install -Dm644 -t $out/share/licenses/sequence-otrizer/OTRizer ../ZeldaOTRizer/OTRizer/LICENSE
-    install -Dm644 -t $out/share/licenses/sequence-otrizer/libultraship ${libultraship}/LICENSE
+    install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../LICENSE
+    install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/ZeldaOTRizer ../ZeldaOTRizer/LICENSE
+    install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/OTRizer ../ZeldaOTRizer/OTRizer/LICENSE
+    install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/libultraship ${libultraship}/LICENSE
 
     runHook postInstall
   '';

@@ -74,7 +74,8 @@ def main(src: Path, out: Path) -> None:
     for song in songs:
         archive = music / song["file"]
         with zipfile.ZipFile(archive) as zf:
-            member = sequence_member(archive, zf.namelist())
+            names = [name for name in zf.namelist() if not name.endswith("/")]
+            member = sequence_member(archive, names)
             if member is None:
                 continue
             sequence = zf.read(member)
@@ -88,7 +89,7 @@ def main(src: Path, out: Path) -> None:
         # so an f"{game} - {song}" here would diverge from every title upstream
         # ships in its own packs.
         title = f"{short_names.get(song['game'], song['game'])} - {song['song']}"
-        if title != title.strip():
+        if title != title.strip() or "\n" in title or "\r" in title:
             sys.exit(f"error: {archive} would be titled {title!r}")
         clash = titles.setdefault(title.lower(), archive)
         if clash != archive:

@@ -1,5 +1,5 @@
 {
-  _7zz,
+  buildPackages,
   fetchFromGitHub,
   lib,
   nix-update-script,
@@ -44,7 +44,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # leaves directory sources to the default unpacker instead of extracting
     # every archive under them.
     find data/Music -name '*.ootrs' -print0 | while IFS= read -r -d "" archive; do
-      ${lib.getExe _7zz} x -tzip -y -bso0 -bsp0 -o"''${archive%.ootrs}" "$archive"
+      ${lib.getExe buildPackages._7zz} x -tzip -y -bso0 -bsp0 -o"''${archive%.ootrs}" "$archive"
     done
 
     retitle() { # <meta> <line> <expected> <replacement>
@@ -54,7 +54,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         echo "error: $1 line $2 is '$got', not '$3'; drop this workaround" >&2
         exit 1
       fi
-      sed -i "$2s/.*/$4/" "$1"
+      REPL="$4" awk -v line="$2" 'NR == line { print ENVIRON["REPL"]; next } { print }' "$1" > "$1.tmp"
+      mv "$1.tmp" "$1"
     }
 
     # TODO(Sirius902) Drop once Oppressed People carries its own title rather

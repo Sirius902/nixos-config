@@ -39,7 +39,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   '';
 
   doInstallCheck = true;
-  nativeInstallCheckInputs = [(python3.withPackages (ps: [ps.mpyq]))];
+  nativeInstallCheckInputs = [python3.pkgs.mpyq];
 
   installCheckPhase = ''
     runHook preInstallCheck

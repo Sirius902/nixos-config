@@ -6,26 +6,29 @@ Subject: [PATCH] Honour SOURCE_DATE_EPOCH when stamping archive entries
 CreateArchive asks StormLib for an (attributes) stream, which records the
 timestamp AddFile passes for every file it writes. Stamping the wall clock
 therefore makes two archives built from identical inputs differ, which
-breaks reproducible builds. Read SOURCE_DATE_EPOCH when it is set and fall
-back to the current time when it is not.
+breaks reproducible builds. Read and strictly validate SOURCE_DATE_EPOCH per
+the Reproducible Builds spec when it is set, and fall back to the current
+time when it is not.
 ---
- src/resource/Archive.cpp | 16 +++++++++++++---
- 1 file changed, 13 insertions(+), 3 deletions(-)
+ src/resource/Archive.cpp | 29 ++++++++++++++++++++++++++---
+ 1 file changed, 26 insertions(+), 3 deletions(-)
 
 diff --git a/src/resource/Archive.cpp b/src/resource/Archive.cpp
-index 636c80c..218eada 100644
+index 636c80c..d5d0a12 100644
 --- a/src/resource/Archive.cpp
 +++ b/src/resource/Archive.cpp
-@@ -6,6 +6,8 @@
+@@ -6,6 +6,10 @@
  #include <spdlog/spdlog.h>
  #include "Utils/StringHelper.h"
  #include <StrHash64.h>
++#include <cctype>
++#include <cerrno>
 +#include <cstdlib>
 +#include <ctime>
  #include <filesystem>
  #include "binarytools/BinaryReader.h"
  #include "binarytools/MemoryStream.h"
-@@ -124,15 +126,23 @@ std::shared_ptr<OtrFile> Archive::LoadFile(const std::string& filePath, bool inc
+@@ -124,15 +128,34 @@ std::shared_ptr<OtrFile> Archive::LoadFile(const std::string& filePath, bool inc
  
  bool Archive::AddFile(const std::string& path, uintptr_t fileData, DWORD fileSize) {
      HANDLE hFile;
@@ -45,7 +48,18 @@ index 636c80c..218eada 100644
 +    // every run. Honour SOURCE_DATE_EPOCH when a build sets it.
 +    const char* sourceDateEpoch = std::getenv("SOURCE_DATE_EPOCH");
 +    if (sourceDateEpoch != nullptr) {
-+        theTime = std::strtoull(sourceDateEpoch, nullptr, 10);
++        if (sourceDateEpoch[0] == '\0' || !std::isdigit(static_cast<unsigned char>(sourceDateEpoch[0]))) {
++            SPDLOG_ERROR("Invalid SOURCE_DATE_EPOCH: '{}'", sourceDateEpoch);
++            return false;
++        }
++        char* endPtr = nullptr;
++        errno = 0;
++        unsigned long long parsed = std::strtoull(sourceDateEpoch, &endPtr, 10);
++        if (errno != 0 || endPtr == sourceDateEpoch || *endPtr != '\0') {
++            SPDLOG_ERROR("Invalid SOURCE_DATE_EPOCH: '{}'", sourceDateEpoch);
++            return false;
++        }
++        theTime = static_cast<ULONGLONG>(parsed);
 +    } else {
 +        theTime = static_cast<ULONGLONG>(time(nullptr));
 +    }
@@ -54,4 +68,3 @@ index 636c80c..218eada 100644
      std::string updatedPath = path;
 -- 
 2.55.0
-
