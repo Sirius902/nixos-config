@@ -72,9 +72,9 @@
 
   (final: prev: {
     gamescope = prev.gamescope.overrideAttrs (prevAttrs: {
-      version = "3.17.1";
+      version = "3.17.2";
       src = prevAttrs.src.override {
-        hash = "sha256-+Yb96IjD21zitkviIWsoA6lycNfv9zkb2Q1Yk5xApQA=";
+        hash = "sha256-I2Wn4+azhzZA1TBJVT5UWR0Xt9LWksUsA5qFAqY2Z+g=";
       };
 
       patches =
