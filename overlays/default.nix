@@ -222,7 +222,7 @@
       src = prevAttrs.src.override {
         tag = null;
         rev = "620a7e1348746cca129265ced1e489e5c127bc5a";
-        hash = "sha256-xF47VlEJja4wmS1DJ3vlRDOy5IZfq4EEmUco1gFEArM=";
+        hash = "sha256-mJmORB1l+H1fUZO6KecxCdJ+wdO5nccXw1vVbMhR/hQ=";
 
         postCheckout = ''
           cd "$out"
@@ -237,14 +237,12 @@
             abseil-cpp \
             cpp-httplib \
             discord-rpc \
-            freetype \
             glslang \
             hwinfo \
             imgui \
             libressl \
             libusb \
             minimp3 \
-            miniupnp \
             protobuf \
             sirit \
             spdlog \
@@ -281,7 +279,7 @@
       src = prevAttrs.src.override {
         tag = null;
         rev = "77f474e451028bb06db0e8e27f8a570e2ee58b4c";
-        hash = "sha256-4pBZgDJBjRC/Y7jK5NIbQrS1uOUAFUJUDK4ZOPPYRgo=";
+        hash = "sha256-JapnYqC1oD8hAAHiJ22vYfj5dNP5s8kfvQwrMINYgwc=";
 
         postCheckout = ''
           cd "$out"
@@ -292,9 +290,7 @@
           git -C externals submodule update --init --depth 1 \
             json \
             spdlog \
-            volk \
-            zarchive \
-            zstd
+            volk
         '';
       };
 
