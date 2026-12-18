@@ -31,6 +31,11 @@ in {
 
     xdg.configFile."gcviewer/shader.wgsl".source = ./gcviewer-shader.wgsl;
 
+    xdg.cacheFile."vosk/vosk-model-en-us-0.22-lgraph".source = pkgs.fetchzip {
+      url = "https://alphacephei.com/vosk/models/vosk-model-en-us-0.22-lgraph.zip";
+      hash = "sha256-GVheflRwix9PnQjIVFl1mkNRduaYRNvZGhTZaobTibY=";
+    };
+
     # py-dolphin-memory-engine (used by Archipelago) scans /proc/*/comm for
     # "dolphin-emu" but the nix wrapper binary shows ".dolphin-emu-wr".
     home.sessionVariables = {
