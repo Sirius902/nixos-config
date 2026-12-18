@@ -4,6 +4,7 @@
   ...
 }: {
   imports = [
+    ../kernel.nix
     ../openssh.nix
     ../../tmux.nix
     ../zfs.nix

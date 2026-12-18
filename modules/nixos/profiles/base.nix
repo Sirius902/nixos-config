@@ -9,6 +9,7 @@
     inputs.impermanence.nixosModules.default
     inputs.secrets.nixosModules.default
     inputs.home-manager.nixosModules.default
+    ../kernel.nix
     ../../tmux.nix
     ../openssh.nix
     ../zfs.nix

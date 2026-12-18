@@ -79,6 +79,7 @@
   '';
 in {
   imports = [
+    ../kernel.nix
     ../jdk.nix
     ./guest-options.nix
     ../services/games/anchor-server
