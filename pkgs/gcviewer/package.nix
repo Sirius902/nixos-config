@@ -15,7 +15,6 @@
   vulkan-loader,
   wayland,
   pkg-config,
-  libudev-zero,
   nix-update-script,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
@@ -41,6 +40,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   runtimeDependencies = lib.optionals stdenv.hostPlatform.isLinux [
     # glibc unwinding and Mesa/Vulkan drivers dlopen libgcc_s.so.1 without a DT_NEEDED entry.
     stdenv.cc.cc.lib
+    libGL
+    libxcb
     libxkbcommon
     vulkan-loader
     wayland
@@ -48,12 +49,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   buildInputs =
     lib.optionals stdenv.hostPlatform.isLinux [
-      libGL
       libx11
       libxcursor
-      libxcb
       libxi
-      libudev-zero
     ]
     ++ finalAttrs.runtimeDependencies;
 
