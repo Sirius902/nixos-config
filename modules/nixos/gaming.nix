@@ -28,6 +28,9 @@ in {
       env.DISABLE_MANGOHUD = "1";
     };
 
+    # melonds LAN ports
+    networking.firewall.allowedUDPPorts = [7063 7064];
+
     # NOTE(Sirius902) We can't use `services.udev.extraRules` here as `uaccess` won't work properly.
     # https://github.com/NixOS/nixpkgs/issues/210856
     services.udev.packages = [
