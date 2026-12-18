@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import Any
 
 
+def git_env() -> dict[str, str]:
+    return {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+
+
 def run(
     *args: str,
     capture: bool = False,
@@ -26,6 +30,21 @@ def run(
         stdout=subprocess.PIPE if capture else None,
         env=env,
     )
+
+
+def locked_nixpkgs_rev(lock_file: Path) -> str | None:
+    if not lock_file.exists():
+        return None
+    lock: dict[str, Any] = json.loads(lock_file.read_text(encoding="utf-8"))
+    nodes = lock.get("nodes", {})
+    root_name = lock.get("root", "root")
+    nixpkgs_key = nodes.get(root_name, {}).get("inputs", {}).get("nixpkgs")
+    if isinstance(nixpkgs_key, list):
+        nixpkgs_key = nixpkgs_key[-1] if nixpkgs_key else None
+    if not isinstance(nixpkgs_key, str):
+        return None
+    rev = nodes.get(nixpkgs_key, {}).get("locked", {}).get("rev")
+    return rev if isinstance(rev, str) else None
 
 
 def read_spec(spec_file: Path) -> dict[str, Any]:
@@ -44,15 +63,37 @@ def prune(dry_run: bool) -> None:
     if keep < 1:
         sys.exit("error: NIXOS_CONFIG_PIN_KEEP must be positive")
 
-    repo = Path(run("git", "rev-parse", "--show-toplevel", capture=True).stdout.strip())
+    repo = Path(
+        run(
+            "git", "rev-parse", "--show-toplevel", capture=True, env=git_env()
+        ).stdout.strip()
+    )
     spec = read_spec(repo / "patches/nixpkgs/default.nix")
     fork = spec["fork"]
     branch = spec["branch"].removeprefix("refs/heads/")
     pattern = f"refs/tags/{branch}/pin-*"
+    remote_url = f"https://github.com/{fork}.git"
+
+    protected: set[str] = set()
+    if lock_rev := locked_nixpkgs_rev(repo / "flake.lock"):
+        protected.add(f"refs/tags/{branch}/pin-{lock_rev}")
+    branch_ref = f"refs/heads/{branch}"
+    ls_out = run(
+        "git",
+        "ls-remote",
+        remote_url,
+        branch_ref,
+        capture=True,
+        env=git_env(),
+    ).stdout
+    for line in ls_out.splitlines():
+        parts = line.split("\t", 1)
+        if len(parts) == 2 and parts[1] == branch_ref:
+            protected.add(f"refs/tags/{branch}/pin-{parts[0]}")
 
     with tempfile.TemporaryDirectory() as tmp:
         git = ("git", "-C", tmp)
-        run("git", "init", "--quiet", "--bare", tmp)
+        run("git", "init", "--quiet", "--bare", tmp, env=git_env())
         run(
             *git,
             "fetch",
@@ -61,9 +102,9 @@ def prune(dry_run: bool) -> None:
             "--no-tags",
             "--depth=1",
             "--filter=tree:0",
-            f"https://github.com/{fork}.git",
+            remote_url,
             f"+{pattern}:{pattern}",
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            env=git_env(),
         )
 
         refs = run(
@@ -73,10 +114,13 @@ def prune(dry_run: bool) -> None:
             "--format=%(refname)",
             pattern,
             capture=True,
+            env=git_env(),
         ).stdout.split()
-        stale = refs[keep:]
+        stale = [ref for ref in refs[keep:] if ref not in protected]
         if not stale:
-            print(f"{fork} has at most {keep} pin tags; nothing to prune.")
+            print(
+                f"{fork} has no prunable pin tags (keeping {keep}); nothing to prune."
+            )
             return
 
         for ref in stale:
@@ -91,6 +135,7 @@ def prune(dry_run: bool) -> None:
             "--atomic",
             f"git@github.com:{fork}.git",
             *(f":{ref}" for ref in stale),
+            env=git_env(),
         )
         print(f"Deleted {len(stale)} pin tags from {fork}.")
 

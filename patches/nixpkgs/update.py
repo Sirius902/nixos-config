@@ -27,15 +27,40 @@ def git_env() -> dict[str, str]:
     return {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
 
 
+def commit_env(repo: Path) -> dict[str, str]:
+    env = git_env()
+    if (
+        "GIT_COMMITTER_NAME" not in env
+        and git(
+            repo, "config", "--get", "user.name", check=False, quiet=True
+        ).returncode
+        != 0
+    ):
+        env["GIT_COMMITTER_NAME"] = "nixos-config"
+    if (
+        "GIT_COMMITTER_EMAIL" not in env
+        and git(
+            repo, "config", "--get", "user.email", check=False, quiet=True
+        ).returncode
+        != 0
+    ):
+        env["GIT_COMMITTER_EMAIL"] = "nixos-config@localhost"
+    return env
+
+
 def run(
     *args: str,
     capture: bool = False,
+    capture_stderr: bool = False,
     check: bool = True,
     quiet: bool = False,
     stdin: str | None = None,
     env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     sys.stdout.flush()
+    stderr = (
+        subprocess.PIPE if capture_stderr else (subprocess.DEVNULL if quiet else None)
+    )
     return subprocess.run(
         args,
         check=check,
@@ -43,7 +68,7 @@ def run(
         input=stdin,
         env=env,
         stdout=subprocess.PIPE if capture else None,
-        stderr=subprocess.DEVNULL if quiet else None,
+        stderr=stderr,
     )
 
 
@@ -53,33 +78,42 @@ def run_bytes(
     check: bool = True,
     quiet: bool = False,
     stdin: bytes | None = None,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     sys.stdout.flush()
     return subprocess.run(
         args,
         check=check,
         input=stdin,
+        env=env,
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.DEVNULL if quiet else None,
     )
 
 
-CACHE: Final = Path(
-    os.environ.get("NIXOS_CONFIG_NIXPKGS_CACHE")
-    or Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    / "nixos-config/nixpkgs"
-)
+def default_cache() -> Path:
+    if override := os.environ.get("NIXOS_CONFIG_NIXPKGS_CACHE"):
+        return Path(override)
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    base = Path(xdg) if xdg and Path(xdg).is_absolute() else Path.home() / ".cache"
+    return base / "nixos-config/nixpkgs"
 
+
+CACHE: Final = default_cache()
+
+EMPTY_TREE: Final = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 SHA40: Final = re.compile("[0-9a-f]{40}")
 
 
 def git(repo: Path, *args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+    kwargs.setdefault("env", git_env())
     return run("git", "-C", str(repo), *args, **kwargs)
 
 
 def git_bytes(
     repo: Path, *args: str, **kwargs: Any
 ) -> subprocess.CompletedProcess[bytes]:
+    kwargs.setdefault("env", git_env())
     return run_bytes("git", "-C", str(repo), *args, **kwargs)
 
 
@@ -286,6 +320,7 @@ def fetch_rev(spec: Spec, repo: Path, source: str, rev: str) -> None:
         raise Die(f"{source}: {rev} is not a full 40-character SHA")
     if has_commit(repo, rev):
         return
+    errors: list[str] = []
     for candidate in dict.fromkeys((source, spec.upstream)):
         filter_args = ("--filter=tree:0",) if candidate == spec.upstream else ()
         fetch = git(
@@ -299,14 +334,17 @@ def fetch_rev(spec: Spec, repo: Path, source: str, rev: str) -> None:
             url(candidate),
             rev,
             check=False,
-            quiet=True,
-            env=git_env(),
+            capture_stderr=True,
         )
         if fetch.returncode == 0 and has_commit(repo, rev):
             return
+        detail = (fetch.stderr or "").strip()
+        if detail:
+            errors.append(f"{candidate}: {detail}")
+    suffix = f" ({'; '.join(errors)})" if errors else ""
     raise Die(
         f"neither {source} nor {spec.upstream} can serve {rev}; "
-        "vendor it as a file entry"
+        f"vendor it as a file entry{suffix}"
     )
 
 
@@ -325,11 +363,12 @@ def fetch_ref(spec: Spec, repo: Path, source: str, ref: str, rev: str) -> None:
         url(source),
         ref,
         check=False,
-        quiet=True,
-        env=git_env(),
+        capture_stderr=True,
     )
     if fetched.returncode != 0:
-        raise Die(f"could not fetch {source} {ref}")
+        detail = (fetched.stderr or "").strip()
+        suffix = f": {detail}" if detail else ""
+        raise Die(f"could not fetch {source} {ref}{suffix}")
     if not has_commit(repo, rev):
         raise Die(f"{source} {ref} changed while it was being resolved; retry")
 
@@ -426,15 +465,51 @@ def paused(worktree: Path, what: str) -> Paused:
     )
 
 
-def pick(spec: Spec, repo: Path, source: str, rev: str) -> None:
-    patch = git_bytes(repo, "diff", "--binary", f"{rev}^", rev, capture=True).stdout
-    if landed(repo, patch):
+def pick(
+    spec: Spec, repo: Path, source: str, rev: str, *, allow_landed: bool = False
+) -> None:
+    parents = git(
+        repo, "rev-list", "--parents", "-n1", rev, capture=True
+    ).stdout.split()
+    if len(parents) > 2:
+        raise Die(f"{source} {rev} is a merge commit; pin non-merge commits instead")
+    parent = parents[1] if len(parents) == 2 else EMPTY_TREE
+    patch = git_bytes(repo, "diff", "--binary", parent, rev, capture=True).stdout
+    if not patch or landed(repo, patch):
+        if allow_landed:
+            print(f"  skip {rev} (already in {spec.channel})")
+            return
         raise Die(
             f"{source} {rev} is already in {spec.channel}; drop it from "
             f"{spec.spec_file} (docs/patches.md rule 10)"
         )
     print(f"  cherry-pick {rev}")
-    if git(repo, "cherry-pick", rev, check=False).returncode != 0:
+    result = git(
+        repo,
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "cherry-pick",
+        "--empty=drop" if allow_landed else "--empty=stop",
+        rev,
+        check=False,
+        env=commit_env(repo),
+    )
+    if result.returncode != 0:
+        if not allow_landed:
+            unmerged = git(
+                repo, "ls-files", "--unmerged", capture=True, check=False
+            ).stdout.strip()
+            cached = git(
+                repo, "diff", "--cached", "--quiet", check=False, quiet=True
+            ).returncode
+            if not unmerged and cached == 0:
+                git(repo, "cherry-pick", "--abort", check=False, quiet=True)
+                raise Die(
+                    f"{source} {rev} is already in {spec.channel}; drop it from "
+                    f"{spec.spec_file} (docs/patches.md rule 10)"
+                )
         raise paused(repo, f"{source} {rev}")
 
 
@@ -464,7 +539,7 @@ def pick_span(spec: Spec, repo: Path, span: Range) -> None:
                 f"{spec.spec_file} (docs/patches.md rule 10)"
             )
     for rev in revs:
-        pick(spec, repo, span.source, rev)
+        pick(spec, repo, span.source, rev, allow_landed=len(revs) > 1)
 
 
 def apply_file(spec: Spec, repo: Path, patch: PatchFile) -> None:
@@ -476,7 +551,21 @@ def apply_file(spec: Spec, repo: Path, patch: PatchFile) -> None:
             f"{spec.spec_file} (docs/patches.md rule 10)"
         )
     print(f"  am {patch.name}")
-    if git(repo, "am", "--3way", str(patch.path), check=False).returncode != 0:
+    if (
+        git(
+            repo,
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "am",
+            "--3way",
+            str(patch.path),
+            check=False,
+            env=commit_env(repo),
+        ).returncode
+        != 0
+    ):
         raise paused(repo, patch.name)
 
 
@@ -486,12 +575,14 @@ def prepare_cache(spec: Spec) -> None:
         run(
             "git",
             "clone",
+            "--bare",
             "--filter=tree:0",
             "--single-branch",
             "--branch",
             spec.channel.removeprefix("refs/heads/"),
             url(spec.upstream),
             str(CACHE),
+            env=git_env(),
         )
         return
     if (
@@ -525,7 +616,7 @@ def replay(spec: Spec, repo: Path, entries: tuple[ReplayEntry, ...]) -> None:
 def fetch_tree(source: str, ref: str, rev: str) -> str:
     with tempfile.TemporaryDirectory(prefix="nixos-config-nixpkgs-tree-") as root:
         repo = Path(root)
-        run("git", "init", "--bare", "--quiet", str(repo))
+        run("git", "init", "--bare", "--quiet", str(repo), env=git_env())
         fetched = git(
             repo,
             "fetch",
@@ -538,11 +629,12 @@ def fetch_tree(source: str, ref: str, rev: str) -> str:
             url(source),
             ref,
             check=False,
-            quiet=True,
-            env=git_env(),
+            capture_stderr=True,
         )
         if fetched.returncode != 0:
-            raise Die(f"could not fetch {source} {ref}")
+            detail = (fetched.stderr or "").strip()
+            suffix = f": {detail}" if detail else ""
+            raise Die(f"could not fetch {source} {ref}{suffix}")
         if not has_commit(repo, rev):
             raise Die(f"{source} {ref} changed while it was being resolved; retry")
         return git(repo, "log", "-1", "--format=%T", rev, capture=True).stdout.strip()
@@ -563,21 +655,55 @@ def push(spec: Spec, repo: Path) -> None:
 
     pushed = git(repo, "rev-parse", "HEAD", capture=True).stdout.strip()
     pin = f"{spec.branch}/pin-{pushed}"
-    print(f"Pushing {pushed} to {spec.fork} {spec.branch} and {pin}.")
+    # Annotated tag so prune-pins' %(creatordate) sorts by push time even when
+    # the patch set is empty and HEAD is an older upstream commit.
     git(
         repo,
-        "push",
-        "--atomic",
-        "--force",
-        remote,
-        f"HEAD:{branch}",
-        f"HEAD:refs/tags/{pin}",
+        "-c",
+        "tag.gpgSign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "tag",
+        "-a",
+        "-f",
+        "-m",
+        f"pin {pushed}",
+        pin,
+        "HEAD",
+        env=commit_env(repo),
     )
+    print(f"Pushing {pushed} to {spec.fork} {spec.branch} and {pin}.")
+    try:
+        git(
+            repo,
+            "push",
+            "--atomic",
+            f"--force-with-lease={branch}:{remote_head or ''}",
+            remote,
+            f"HEAD:{branch}",
+            f"refs/tags/{pin}:refs/tags/{pin}",
+        )
+    finally:
+        git(repo, "tag", "-d", pin, check=False, quiet=True)
+
+
+def write_text_atomic(path: Path, content: str) -> None:
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def update() -> None:
     repo_root = Path(
-        run("git", "rev-parse", "--show-toplevel", capture=True).stdout.strip()
+        run(
+            "git", "rev-parse", "--show-toplevel", capture=True, env=git_env()
+        ).stdout.strip()
     )
     spec_file = repo_root / "patches/nixpkgs/default.nix"
     pins_file = repo_root / "patches/nixpkgs/pins.json"
@@ -626,7 +752,7 @@ def update() -> None:
     output = json.dumps(
         {"base": base, "spans": serialized_spans}, indent=2, sort_keys=True
     )
-    pins_file.write_text(f"{output}\n")
+    write_text_atomic(pins_file, f"{output}\n")
 
 
 def main() -> None:
