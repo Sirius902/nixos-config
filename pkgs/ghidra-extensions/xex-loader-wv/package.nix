@@ -6,7 +6,7 @@
   ant,
   nix-update-script,
 }: let
-  version = "12.1.3-unstable-2026-09-20";
+  version = "12.2-unstable-2026-11-17";
   self = ghidra.buildGhidraExtension rec {
     pname = "XEXLoaderWV";
     inherit version;
@@ -14,8 +14,8 @@
     src = fetchFromGitHub {
       owner = "zeroKilo";
       repo = "XEXLoaderWV";
-      rev = "4bcf58da4caa5260644fc19f5eef5ccde3b7ff46";
-      hash = "sha256-FqBiBog4eBT48sH5dhg9mZhxZFHOiZ+kM7qOlz9Exmw=";
+      rev = "a8a1d0d3923d25163c5a401f8198236075129571";
+      hash = "sha256-ixYHTw+ELL4KgJ6L2M2X/H5v5NARvGTU6pYY0n+QKGA=";
     };
 
     sourceRoot = "${src.name}/XEXLoaderWV";
