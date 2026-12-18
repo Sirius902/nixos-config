@@ -83,6 +83,7 @@ in {
         DisableTelemetry = true;
         DisableFirefoxStudies = true;
       };
+      preferences."widget.use-xdg-desktop-portal.file-picker" = 1;
     };
 
     fonts = {
