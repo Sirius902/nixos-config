@@ -19,6 +19,7 @@
   ];
 
   home.packages = [
+    pkgs.antigravity-cli
     pkgs.claude-code
     pkgs.codex
     pkgs.fzf

@@ -1,8 +1,4 @@
-{
-  # Kept when no overlay uses it, so reaching a flake input never means rewiring.
-  # deadnix: skip
-  inputs,
-}: [
+{inputs}: [
   # Merge repo-local maintainers into `lib.maintainers`. `lib` is an attribute
   # of the package set, so `callPackage` hands the extended one to every
   # `pkgs/*/package.nix` and entries read exactly as they would in nixpkgs.
@@ -17,6 +13,8 @@
   (import ./claude-code)
   (import ./graalvm-oracle)
   (import ./moonlight)
+
+  inputs.ssnpkgs.overlays.antigravity-cli
 
   # Make NSO GameCube triggers digital for ship-like derivations.
   (final: prev:

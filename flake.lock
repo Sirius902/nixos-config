@@ -129,7 +129,8 @@
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs",
         "secrets": "secrets",
-        "sops-nix": "sops-nix"
+        "sops-nix": "sops-nix",
+        "ssnpkgs": "ssnpkgs"
       }
     },
     "secrets": {
@@ -192,6 +193,26 @@
       "original": {
         "type": "git",
         "url": "https://spectrum-os.org/git/spectrum"
+      }
+    },
+    "ssnpkgs": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797498958,
+        "narHash": "sha256-X8npSMpJy3nO3yL2O5Xw8y4SR8V4HUS6m04BNrRKFoQ=",
+        "owner": "ssoudan",
+        "repo": "ssnpkgs",
+        "rev": "5843f4d4d5a79ddf28833b1b1d7f1599d21fa39f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ssoudan",
+        "repo": "ssnpkgs",
+        "type": "github"
       }
     }
   },
