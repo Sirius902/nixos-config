@@ -55,7 +55,7 @@ the comment, and repeating it in the expression adds a second copy to keep true.
 The `fetchpatch` lists in `overlays/` and every entry in
 `patches/nixpkgs/default.nix` take one by default, because a URL or a bare rev
 has no message to read (with the `docs/patches.md` rule 8 exception for
-permanent personal feature patches whose `name` is self-explanatory).
+permanent personal patches and tweaks whose `name` is self-explanatory).
 
 ## The shape to avoid
 

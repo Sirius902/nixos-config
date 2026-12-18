@@ -79,7 +79,7 @@ rules carry over.
 8. **Every workaround, backport, or non-obvious entry carries a comment above it:**
    `# <Imperative one-liner> <upstream PR/issue URL>`, or
    `# TODO(Sirius902) <why>` when no upstream PR exists yet. Permanent personal
-   feature patches whose `name` is self-explanatory (not intended for
+   patches and tweaks whose `name` is self-explanatory (not intended for
    upstreaming or later removal) need no comment.
 
 9. **Vendor into `patches/<pkg>/<name>.patch` instead of fetching** when the
