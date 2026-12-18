@@ -71,7 +71,6 @@ in {
       pkgs.imhex
       pkgs.inkscape
       pkgs.intellij-idea
-      pkgs.rider
       pkgs.keepassxc
       pkgs.keymapp
       pkgs.krita
