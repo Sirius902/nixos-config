@@ -8,23 +8,33 @@ base_url="https://downloads.claude.ai/claude-code-releases"
 repo_root="$(git rev-parse --show-toplevel)"
 package_dir="$repo_root/overlays/claude-code"
 manifest_file="$package_dir/manifest.zst.json"
-temp_dir="$(mktemp -d)"
-manifest_temp="$temp_dir/manifest.zst.json"
-trap 'rm -f "$manifest_temp"; rmdir "$temp_dir"' EXIT
+manifest_temp="$(mktemp "$package_dir/.manifest.zst.json.XXXXXX")"
+trap 'rm -f "$manifest_temp"' EXIT
+
+curl_opts=(
+  --silent
+  --show-error
+  --fail
+  --location
+  --proto '=https'
+  --tlsv1.2
+  --connect-timeout 15
+  --max-time 60
+)
 
 old_version="$(jq --exit-status --raw-output '
   .version
   | select(type == "string" and test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))
 ' "$manifest_file")"
 
-version="${1:-$(curl --silent --show-error --fail --location \
+version="${1:-$(curl "${curl_opts[@]}" \
   "$base_url/latest")}"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "error: invalid version: $version" >&2
   exit 1
 fi
 
-curl --silent --show-error --fail --location \
+curl "${curl_opts[@]}" \
   "$base_url/$version/manifest.zst.json" \
   --output "$manifest_temp"
 
@@ -50,7 +60,7 @@ if ! jq --exit-status \
         . as $platform
         | $manifest.platforms[$platform]
         | type == "object"
-          and (.binary | type == "string" and endswith(".zst"))
+          and (.binary | type == "string" and test("^[A-Za-z0-9._-]+\\.zst$"))
           and (.checksum | type == "string" and test("^[0-9a-f]{64}$"))
           and (.size | type == "number" and . > 0)
       )

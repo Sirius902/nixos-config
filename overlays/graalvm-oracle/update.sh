@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i bash -p curl gitMinimal jq nix
+#!nix-shell -i bash -p coreutils curl gitMinimal jq nix
 # shellcheck shell=bash
 
 set -euo pipefail
@@ -13,8 +13,18 @@ product=D53FAE8052773FFAE0530F15000AA6C6
 repo_root="$(git rev-parse --show-toplevel)"
 sources_file=overlays/graalvm-oracle/sources.json
 
+curl_opts=(
+  --silent
+  --show-error
+  --fail
+  --proto '=https'
+  --tlsv1.2
+  --connect-timeout 15
+  --max-time 60
+)
+
 artifacts() {
-  curl --silent --show-error --fail --get "$gds/artifacts" \
+  curl "${curl_opts[@]}" --get "$gds/artifacts" \
     --data-urlencode "productId=$product" \
     --data-urlencode "status=PUBLISHED" \
     --data-urlencode "metadata=isBase:True" \
@@ -22,6 +32,7 @@ artifacts() {
     --data-urlencode "responseFields=id" \
     --data-urlencode "responseFields=checksum" \
     --data-urlencode "responseFields=metadata" \
+    --data-urlencode "responseFields=timeCreated" \
     --data-urlencode "sortBy=timeCreated" \
     --data-urlencode "sortOrder=DESC" \
     --data-urlencode "limit=100" \
@@ -50,10 +61,10 @@ release="$(artifacts \
     | [ .items[]
         | (.metadata | from_entries) as $m
         | select(($m.version // "") | test("^[0-9]+(\\.[0-9]+)+$"))
-        | {version: $m.version, target: "\($m.os)/\($m.arch)", id, checksum} ]
+        | {version: $m.version, target: "\($m.os)/\($m.arch)", id, checksum, timeCreated} ]
     | group_by(.version)
     | map(
-        (reverse | INDEX(.target)) as $builds
+        (sort_by(.timeCreated) | INDEX(.target)) as $builds
         | select(all($systems[]; $builds[.] != null))
         | {version: .[0].version, platforms: ($systems | map_values($builds[.] | {id, checksum}))}
       )
@@ -65,7 +76,10 @@ if [[ "$release" == null ]]; then
 fi
 
 version="$(jq --raw-output .version <<<"$release")"
-old_version="$(jq --raw-output .version "$repo_root/$sources_file")"
+old_version="$(jq --exit-status --raw-output '
+  .version
+  | select(type == "string" and test("^[0-9]+(\\.[0-9]+)+$"))
+' "$repo_root/$sources_file")"
 
 rows="$(jq --raw-output '.platforms | to_entries[] | [.key, .value.id, .value.checksum] | @tsv' <<<"$release")"
 platforms='{}'
@@ -75,7 +89,7 @@ while IFS=$'\t' read -r system id checksum; do
     exit 1
   fi
   url="$gds/artifacts/$id/content"
-  location="$(curl --silent --show-error --fail --head --output /dev/null --write-out '%{redirect_url}' "$url")"
+  location="$(curl "${curl_opts[@]}" --head --output /dev/null --write-out '%{redirect_url}' "$url")"
   name="${location%%\?*}"
   name="${name##*/}"
   if [[ ! "$name" =~ ^graalvm-[[:alnum:]._+-]+\.tar\.gz$ ]]; then
@@ -94,7 +108,10 @@ if [[ "$sources" == "$(<"$repo_root/$sources_file")" ]]; then
   echo "graalvm-oracle is already at $version."
   exit 0
 fi
-printf '%s\n' "$sources" >"$repo_root/$sources_file"
+sources_temp="$(mktemp "$repo_root/overlays/graalvm-oracle/.sources.json.XXXXXX")"
+trap 'rm -f "$sources_temp"' EXIT
+printf '%s\n' "$sources" >"$sources_temp"
+mv "$sources_temp" "$repo_root/$sources_file"
 
 if [[ "$old_version" == "$version" ]]; then
   subject="graalvm-oracle: refresh $version pins"

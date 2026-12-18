@@ -2,7 +2,7 @@ final: prev: let
   sources = final.lib.importJSON ./sources.json;
 in {
   graalvmPackages = prev.graalvmPackages.overrideScope (_: gprev: {
-    graalvm-oracle = gprev.graalvm-oracle.overrideAttrs (finalAttrs: prevAttrs: {
+    graalvm-oracle_25 = gprev.graalvm-oracle_25.overrideAttrs (finalAttrs: prevAttrs: {
       inherit (sources) version;
       src = final.fetchurl sources.platforms.${final.stdenv.hostPlatform.system};
 
