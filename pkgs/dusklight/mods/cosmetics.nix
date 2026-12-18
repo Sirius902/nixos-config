@@ -67,6 +67,9 @@ in
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_XXHASH" "${xxhash-src}")
         (lib.cmakeFeature "DUSKLIGHT_DIR" "${dusklight.src}")
         (lib.cmakeBool "BUILD_SHARED_LIBS" false)
+        # TODO(Sirius902) Drop once the mod SDK requests C++23; the game headers
+        # it exposes use C++23 but mods are only built as C++20.
+        (lib.cmakeFeature "CMAKE_CXX_STANDARD" "23")
       ]
       ++ lib.optionals stdenv.hostPlatform.isDarwin [
         # A game-feature mod links against the game binary with -bundle_loader;
