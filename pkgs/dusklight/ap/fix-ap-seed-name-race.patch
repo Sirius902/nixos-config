@@ -4,11 +4,11 @@ Date: Sun, 2 Aug 2026 15:46:48 -0700
 Subject: [PATCH] fix seed name race on archipelago connect, clear stale
  session state on reconnect
 ---
- src/dusk/archipelago/archipelago_context.cpp | 31 +++++++++++++++++---
- 1 file changed, 27 insertions(+), 4 deletions(-)
+ src/dusk/archipelago/archipelago_context.cpp | 46 +++++++++++++++++---
+ 1 file changed, 40 insertions(+), 6 deletions(-)
 
 diff --git a/src/dusk/archipelago/archipelago_context.cpp b/src/dusk/archipelago/archipelago_context.cpp
-index e5c3a164ed..be42d96937 100644
+index e5c3a164ed..931f45c62a 100644
 --- a/src/dusk/archipelago/archipelago_context.cpp
 +++ b/src/dusk/archipelago/archipelago_context.cpp
 @@ -1,5 +1,6 @@
@@ -28,25 +28,27 @@ index e5c3a164ed..be42d96937 100644
          }
          return fmt::format("AP_{}", roomInfo.seed_name);
      }else {
-@@ -372,6 +374,13 @@ bool ArchipelagoContext::IsCurrentSeedHash(const std::string& seedStr) {
+@@ -372,6 +374,14 @@ bool ArchipelagoContext::IsCurrentSeedHash(const std::string& seedStr) {
  bool ArchipelagoContext::ConnectToServer(int file, bool isBlocking) {
      config::Save();
  
 +    // drop state from any previous session so a reconnect can never reuse the
-+    // old room's seed name, slot data settings, or scouted locations
++    // old room's seed name, slot data settings, deathlink flag, or scouted locations
 +    instance().m_roomInfo = {};
 +    instance().m_SettingsFile.clear();
 +    instance().m_locationItemInfo.clear();
 +    instance().m_initLocationCollectState.clear();
++    instance().m_isEnableDeathLink = false;
 +
      instance().LoadTempItemInfo();
  
      instance().LoadTempLocationInfo();
-@@ -430,10 +439,19 @@ bool ArchipelagoContext::ConnectToServer(int file, bool isBlocking) {
+@@ -430,13 +440,34 @@ bool ArchipelagoContext::ConnectToServer(int file, bool isBlocking) {
          // wait for ws thread to run a frame before checking for status
          std::this_thread::sleep_for(std::chrono::seconds(1));
  
 -        while (AP_GetConnectionStatus() == AP_ConnectionStatus::Connecting)
+-            std::this_thread::yield();
 +        // Connected only means the websocket is open; the room info (seed name)
 +        // and slot data don't exist client-side until the server finishes the
 +        // login handshake, so wait for Authenticated before generating any
@@ -55,7 +57,7 @@ index e5c3a164ed..be42d96937 100644
 +        auto status = AP_GetConnectionStatus();
 +        while ((status == AP_ConnectionStatus::Connecting || status == AP_ConnectionStatus::Connected) &&
 +               std::chrono::steady_clock::now() < deadline) {
-             std::this_thread::yield();
++            std::this_thread::sleep_for(std::chrono::milliseconds(10));
 +            status = AP_GetConnectionStatus();
 +        }
  
@@ -64,15 +66,28 @@ index e5c3a164ed..be42d96937 100644
              DuskLog.error("Failed to connect to Archipelago Server!");
              return false;
          }
-@@ -457,8 +475,13 @@ bool ArchipelagoContext::IsConnected() {
++
++        // Populate room info synchronously before returning so callers reading
++        // GetArchipelagoSeedName() immediately never race with MessageThreadFunc
++        while (AP_GetConnectionStatus() == AP_ConnectionStatus::Authenticated &&
++               AP_GetRoomInfo(&instance().m_roomInfo) != 0 &&
++               std::chrono::steady_clock::now() < deadline) {
++            std::this_thread::sleep_for(std::chrono::milliseconds(10));
++        }
++        if (instance().m_roomInfo.seed_name.empty()) {
++            DuskLog.error("Failed to fetch RoomInfo from Archipelago Server!");
++            return false;
++        }
+     }
+ 
+     std::thread messageThread = std::thread(MessageThreadFunc);
+@@ -457,8 +488,11 @@ bool ArchipelagoContext::IsConnected() {
  void ArchipelagoContext::MessageThreadFunc() {
      DuskLog.info("AP Thread started.");
  
-+    // AP_GetRoomInfo fails without copying anything until the server has
-+    // authenticated the slot, and location scouts sent before that point are
-+    // rejected by the server, so keep retrying until authentication completes
-+    while (IsConnected() && AP_GetRoomInfo(&instance().m_roomInfo) != 0)
-+        std::this_thread::yield();
++    while (IsConnected() && instance().m_roomInfo.seed_name.empty() &&
++           AP_GetRoomInfo(&instance().m_roomInfo) != 0)
++        std::this_thread::sleep_for(std::chrono::milliseconds(10));
 +
      if (IsConnected()) {
 -        AP_GetRoomInfo(&instance().m_roomInfo);

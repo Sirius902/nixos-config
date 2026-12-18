@@ -9,6 +9,7 @@
   darwinMinVersionHook,
   dusklight,
   fmt,
+  unzip,
   nix-update-script,
 }: let
   xxhashVersion = "0.8.3";
@@ -77,12 +78,34 @@ in
         (lib.cmakeFeature "DUSK_GAME_EXE" "${dusklight}/Applications/Dusklight.app/Contents/MacOS/Dusklight")
       ];
 
+    # mod.so lives inside a compressed .dusk archive where Nix cannot scan or
+    # track runtime references; it only needs standard C/C++ libraries already
+    # loaded by the host dusklight process.
+    env = lib.optionalAttrs stdenv.hostPlatform.isLinux {
+      NIX_DONT_SET_RPATH = "1";
+      NIX_NO_SELF_RPATH = "1";
+    };
+
     installPhase = ''
       runHook preInstall
 
       install -Dm444 -t $out/lib/${finalAttrs.pname} mods/cosmetics.dusk
 
       runHook postInstall
+    '';
+
+    doInstallCheck = stdenv.hostPlatform.isLinux;
+    nativeInstallCheckInputs = lib.optionals stdenv.hostPlatform.isLinux [unzip];
+    installCheckPhase = ''
+      runHook preInstallCheck
+
+      unzip -p $out/lib/${finalAttrs.pname}/cosmetics.dusk lib/linux-x86_64/mod.so > "$TMPDIR/mod.so"
+      if readelf -d "$TMPDIR/mod.so" | grep -F /nix/store; then
+        echo "error: mod.so contains untracked /nix/store references" >&2
+        exit 1
+      fi
+
+      runHook postInstallCheck
     '';
 
     strictDeps = true;

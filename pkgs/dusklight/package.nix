@@ -12,7 +12,7 @@
   darwin,
   # Linux
   wayland,
-  libGL,
+  wayland-scanner,
   libx11,
   libxcursor,
   libxi,
@@ -33,7 +33,7 @@
   zstd,
   nlohmann_json,
   nodtool,
-  rustPlatform,
+  buildPackages,
   nix-update-script,
   # Options
   dawnVersion ? "v20260807.225922",
@@ -185,12 +185,12 @@
       fetchurl {
         url = let
           platform =
-            if stdenv.hostPlatform.isDarwin
+            if stdenv.buildPlatform.isDarwin
             then "macos-arm64"
             else "linux-x86_64";
         in "https://github.com/encounter/symgen/releases/download/v${symgenVersion}/symgen-${platform}";
         hash =
-          if stdenv.hostPlatform.isDarwin
+          if stdenv.buildPlatform.isDarwin
           then symgenHashes.darwin
           else symgenHashes.linux;
       };
@@ -200,7 +200,7 @@
     then null
     else if symgenFromSource
     then
-      rustPlatform.buildRustPackage (finalAttrs: {
+      buildPackages.rustPlatform.buildRustPackage (finalAttrs: {
         pname = "symgen";
         version = symgenVersion;
         src = fetchFromGitHub {
@@ -214,8 +214,8 @@
         # build.rs shells out to `git rev-parse HEAD` to populate GIT_COMMIT_SHA.
         postPatch = "rm build.rs";
         env.GIT_COMMIT_SHA = "";
-        nativeBuildInputs = [pkg-config];
-        buildInputs = [zstd];
+        nativeBuildInputs = [buildPackages.pkg-config];
+        buildInputs = [buildPackages.zstd];
         meta.mainProgram = "symgen";
       })
     else
@@ -336,7 +336,7 @@ in
         pkg-config
       ]
       ++ lib.optionals stdenv.hostPlatform.isLinux [
-        wayland
+        wayland-scanner
       ]
       ++ lib.optionals stdenv.hostPlatform.isDarwin [
         darwin.autoSignDarwinBinariesHook
@@ -358,7 +358,7 @@ in
         apple-sdk_15
       ]
       ++ lib.optionals stdenv.hostPlatform.isLinux [
-        libGL
+        wayland
         libx11
         libxcursor
         libxi
@@ -462,8 +462,9 @@ in
         done
       ''
       + lib.optionalString stdenv.hostPlatform.isDarwin ''
-        mkdir -p $out/Applications
+        mkdir -p $out/Applications $out/bin
         mv Dusklight.app $out/Applications/Dusklight.app
+        ln -s $out/Applications/Dusklight.app/Contents/MacOS/Dusklight $out/bin/dusklight
       ''
       + ''
         install -Dm644 -t $out/share/licenses/${finalAttrs.pname} $src/LICENSE.md
@@ -480,23 +481,27 @@ in
       extraArgs = ["--version=branch"];
     };
 
-    meta = {
-      homepage = "https://github.com/TwilitRealm/dusklight";
-      description = "PC port of a classic adventure game";
-      mainProgram = "dusklight";
-      maintainers = with lib.maintainers; [sirius902];
-      platforms = ["x86_64-linux" "aarch64-darwin"];
-      sourceProvenance = [
-        lib.sourceTypes.fromSource
-        lib.sourceTypes.binaryNativeCode
-      ];
-      license = with lib.licenses; [
-        # extern/aurora, extern/borealis
-        mit
-        # Dusklight
-        cc0
-        # Reverse engineering
-        unfree
-      ];
-    };
+    meta =
+      {
+        homepage = "https://github.com/TwilitRealm/dusklight";
+        description = "PC port of a classic adventure game";
+        mainProgram = "dusklight";
+        maintainers = with lib.maintainers; [sirius902];
+        platforms = ["x86_64-linux" "aarch64-darwin"];
+        sourceProvenance = [
+          lib.sourceTypes.fromSource
+          lib.sourceTypes.binaryNativeCode
+        ];
+        license = with lib.licenses; [
+          # extern/aurora, extern/borealis
+          mit
+          # Dusklight
+          cc0
+          # Reverse engineering
+          unfree
+        ];
+      }
+      // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+        mainDarwinApp = "Dusklight.app";
+      };
   })

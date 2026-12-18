@@ -42,6 +42,9 @@
         --replace-fail 'AppName = "Dusklight"' 'AppName = "DusklightTPHD"'
       substituteInPlace src/dusk/data.cpp \
         --replace-fail '.appName = "Dusk"}' '.appName = "DusklightTPHD"}'
+      substituteInPlace CMakeLists.txt \
+        --replace-fail 'set(DUSK_BUNDLE_NAME Dusklight)' 'set(DUSK_BUNDLE_NAME "Dusklight (TPHD)")' \
+        --replace-fail 'set(DUSK_BUNDLE_IDENTIFIER dev.twilitrealm.dusk)' 'set(DUSK_BUNDLE_IDENTIFIER dev.twilitrealm.dusk-tphd)'
     '';
 
   postInstall =
@@ -65,6 +68,8 @@
     ''
     + lib.optionalString stdenv.hostPlatform.isDarwin ''
       mv $out/Applications/Dusklight.app $out/Applications/DusklightTPHD.app
+      rm $out/bin/dusklight
+      ln -s $out/Applications/DusklightTPHD.app/Contents/MacOS/Dusklight $out/bin/dusklight-tphd
     '';
 
   passthru =
@@ -78,5 +83,10 @@
       };
     };
 
-  meta = prevAttrs.meta // {mainProgram = "dusklight-tphd";};
+  meta =
+    prevAttrs.meta
+    // {mainProgram = "dusklight-tphd";}
+    // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+      mainDarwinApp = "DusklightTPHD.app";
+    };
 })

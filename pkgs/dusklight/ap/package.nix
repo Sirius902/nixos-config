@@ -84,6 +84,9 @@ in
         substituteInPlace include/dusk/app_info.hpp \
           --replace-fail 'AppName = "Dusklight"' 'AppName = "DusklightArchipelago"' \
           --replace-fail 'LegacyAppName = "Dusk"' 'LegacyAppName = "DusklightArchipelago"'
+        substituteInPlace CMakeLists.txt \
+          --replace-fail 'set(DUSK_BUNDLE_NAME Dusklight)' 'set(DUSK_BUNDLE_NAME "Dusklight (Archipelago)")' \
+          --replace-fail 'set(DUSK_BUNDLE_IDENTIFIER dev.twilitrealm.dusk)' 'set(DUSK_BUNDLE_IDENTIFIER dev.twilitrealm.dusk-ap)'
       '';
 
     preConfigure =
@@ -131,6 +134,8 @@ in
       ''
       + lib.optionalString stdenv.hostPlatform.isDarwin ''
         mv $out/Applications/Dusklight.app $out/Applications/DusklightArchipelago.app
+        rm $out/bin/dusklight
+        ln -s $out/Applications/DusklightArchipelago.app/Contents/MacOS/Dusklight $out/bin/dusklight-ap
       '';
 
     passthru =
@@ -144,5 +149,10 @@ in
         };
       };
 
-    meta = prevAttrs.meta // {mainProgram = "dusklight-ap";};
+    meta =
+      prevAttrs.meta
+      // {mainProgram = "dusklight-ap";}
+      // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+        mainDarwinApp = "DusklightArchipelago.app";
+      };
   })
