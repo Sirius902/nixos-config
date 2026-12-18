@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 10:25:00 -0800
+Subject: [PATCH] Fix dangling pointers in MWRender::Objects
+
+Backports two OpenMW fixes into TES3MP's OpenMW 0.47 base:
+1. Hold an osg::ref_ptr<osg::Node> in Objects::updatePtr() so removing the
+   node from its old cell group cannot drop its refcount to zero and free it
+   before adding it to the new cell group (OpenMW issue #6680).
+2. Clear ContainerStore::setContListener(nullptr) for all actors (not only
+   NPCs) in Objects::removeCell(), avoiding dangling CreatureAnimation*
+   pointers on unloaded creatures.
+---
+ apps/openmw/mwrender/objects.cpp | 11 ++++++-----
+ 1 file changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/apps/openmw/mwrender/objects.cpp b/apps/openmw/mwrender/objects.cpp
+index c2a8b1f..a4e7c9b 100644
+--- a/apps/openmw/mwrender/objects.cpp
++++ b/apps/openmw/mwrender/objects.cpp
+@@ -149,11 +149,12 @@ void Objects::removeCell(const MWWorld::CellStore* store)
+             if (mUnrefQueue.get())
+                 mUnrefQueue->push(iter->second);
+ 
+-            if (ptr.getClass().isNpc() && ptr.getRefData().getCustomData())
++            if (ptr.getClass().isActor() && ptr.getRefData().getCustomData())
+             {
+-                MWWorld::InventoryStore& invStore = ptr.getClass().getInventoryStore(ptr);
+-                invStore.setInvListener(nullptr, ptr);
+-                invStore.setContListener(nullptr);
++                if (ptr.getClass().hasInventoryStore(ptr))
++                    ptr.getClass().getInventoryStore(ptr).setInvListener(nullptr, ptr);
++
++                ptr.getClass().getContainerStore(ptr).setContListener(nullptr);
+             }
+ 
+             mObjects.erase(iter++);
+@@ -174,7 +175,7 @@ void Objects::removeCell(const MWWorld::CellStore* store)
+ 
+ void Objects::updatePtr(const MWWorld::Ptr &old, const MWWorld::Ptr &cur)
+ {
+-    osg::Node* objectNode = cur.getRefData().getBaseNode();
++    osg::ref_ptr<osg::Node> objectNode = cur.getRefData().getBaseNode();
+     if (!objectNode)
+         return;
+ 
+-- 
+2.56.0

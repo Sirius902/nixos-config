@@ -189,6 +189,8 @@ in {
       ./0006-Port-the-launcher-wizard-and-browser-to-Qt-6.patch
       ./0007-Load-tes3mp-client.cfg-over-the-client-s-defaults.patch
       ./0008-Keep-the-player-s-own-values-of-enforced-settings.patch
+      ./0009-Fix-deleted-actor-iteration-in-Cell.patch
+      ./0010-Fix-dangling-pointers-in-MWRender-Objects.patch
     ];
 
   postPatch = ''
@@ -241,6 +243,7 @@ in {
       bullet'
       ffmpeg
       qt6Packages.qtbase
+      qt6Packages.qtwayland
       libxt
       mygui'
       openal
@@ -307,26 +310,27 @@ in {
       install -Dm755 ${lua-cjson'}/lib/lua/${luajit.luaversion}/cjson.so $out/lib/${finalAttrs.pname}/cjson.so
     ''
     + lib.optionalString (!buildServer) ''
-      rm $out/share/tes3mp/tes3mp-server-default.cfg
+      rm $out/share/${finalAttrs.pname}/tes3mp-server-default.cfg
 
-      ln -s $out/share/tes3mp/tes3mp $out/bin/tes3mp
-      ln -s $out/share/tes3mp/tes3mp-browser $out/bin/tes3mp-browser
-      ln -s $out/share/tes3mp/openmw-launcher $out/bin/tes3mp-launcher
-      ln -s $out/share/tes3mp/openmw-wizard $out/bin/tes3mp-wizard
+      ln -s $out/share/${finalAttrs.pname}/tes3mp $out/bin/tes3mp
+      ln -s $out/share/${finalAttrs.pname}/tes3mp-browser $out/bin/tes3mp-browser
+      ln -s $out/share/${finalAttrs.pname}/openmw-launcher $out/bin/tes3mp-launcher
+      ln -s $out/share/${finalAttrs.pname}/openmw-wizard $out/bin/tes3mp-wizard
 
       mv $out/share/applications/org.openmw.launcher.desktop $out/share/applications/tes3mp-launcher.desktop
       install -Dm644 ../files/tes3mp/tes3mp_logo.png $out/share/pixmaps/tes3mp.png
     '';
 
-  postFixup =
+  preFixup =
     lib.optionalString buildServer ''
       wrapProgram $out/share/${finalAttrs.pname}/tes3mp-server \
+        --set-default LUA_CPATH ";;" \
         --prefix LUA_CPATH ';' "$out/lib/${finalAttrs.pname}/?.so"
     ''
     + lib.optionalString (!buildServer) ''
-      wrapQtApp $out/share/tes3mp/openmw-launcher
-      wrapQtApp $out/share/tes3mp/openmw-wizard
-      wrapQtApp $out/share/tes3mp/tes3mp-browser
+      wrapQtApp $out/share/${finalAttrs.pname}/openmw-launcher
+      wrapQtApp $out/share/${finalAttrs.pname}/openmw-wizard
+      wrapQtApp $out/share/${finalAttrs.pname}/tes3mp-browser
     '';
 
   desktopItems = lib.optionals (!buildServer) [
@@ -340,7 +344,9 @@ in {
     })
   ];
 
-  stripDebugList = ["share/${finalAttrs.pname}"];
+  stripDebugList =
+    ["share/${finalAttrs.pname}"]
+    ++ lib.optionals buildServer ["lib/${finalAttrs.pname}"];
   separateDebugInfo = true;
 
   passthru = {

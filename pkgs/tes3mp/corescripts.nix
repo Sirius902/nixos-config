@@ -5,7 +5,7 @@
   nix-update-script,
   tes3mp,
 }:
-stdenvNoCC.mkDerivation {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "tes3mp-corescripts";
   version = "0-unstable-2025-10-10";
 
@@ -26,7 +26,7 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
 
     mkdir -p $out/share
-    cp -r . $out/share/tes3mp-corescripts
+    cp -r . $out/share/${finalAttrs.pname}
 
     runHook postInstall
   '';
@@ -45,4 +45,4 @@ stdenvNoCC.mkDerivation {
     maintainers = with lib.maintainers; [sirius902];
     platforms = lib.platforms.all;
   };
-}
+})

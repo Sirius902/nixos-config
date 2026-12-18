@@ -6,16 +6,17 @@ Subject: [PATCH] Support FFmpeg 5 and later in the sound decoder
 FFmpeg 7 removed the channel layout API the decoder used and made the AVIO
 write callback's buffer const. This ports OpenMW's change
 (https://gitlab.com/OpenMW/openmw/-/merge_requests/4281), whose sound decoder
-hunks don't apply to 0.47, but copies the layout into the codec context so a
-custom channel map isn't freed twice.
+hunks don't apply to 0.47, while using av_channel_layout_copy/uninit/compare
+and checking AVChannelOrder so custom or unspecified layouts are handled
+without leaking, double-freeing, or reading the wrong union member.
 ---
- apps/openmw/mwsound/ffmpeg_decoder.cpp    | 126 ++++++++++++++++++----
+ apps/openmw/mwsound/ffmpeg_decoder.cpp    | 158 ++++++++++++++++++----
  apps/openmw/mwsound/ffmpeg_decoder.hpp    |  11 ++
  apps/openmw/mwsound/movieaudiofactory.cpp |   5 +
- 3 files changed, 119 insertions(+), 23 deletions(-)
+ 3 files changed, 151 insertions(+), 23 deletions(-)
 
 diff --git a/apps/openmw/mwsound/ffmpeg_decoder.cpp b/apps/openmw/mwsound/ffmpeg_decoder.cpp
-index 997b4e3..df2fc47 100644
+index 997b4e3..6f29c82 100644
 --- a/apps/openmw/mwsound/ffmpeg_decoder.cpp
 +++ b/apps/openmw/mwsound/ffmpeg_decoder.cpp
 @@ -29,7 +29,11 @@ int FFmpeg_Decoder::readPacket(void *user_data, uint8_t *buf, int buf_size)
@@ -54,16 +55,19 @@ index 997b4e3..df2fc47 100644
                           av_get_bytes_per_sample(mOutputSampleFormat);
          }
  
-@@ -256,11 +268,19 @@ void FFmpeg_Decoder::open(const std::string &fname)
+@@ -256,11 +268,22 @@ void FFmpeg_Decoder::open(const std::string &fname)
          else
              mOutputSampleFormat = AV_SAMPLE_FMT_S16;
  
 +#if OPENMW_FFMPEG_5_OR_GREATER
-+        mOutputChannelLayout = (*mStream)->codecpar->ch_layout;
-+        if(mOutputChannelLayout.u.mask == 0)
++        av_channel_layout_uninit(&mOutputChannelLayout);
++        if(av_channel_layout_copy(&mOutputChannelLayout, &(*mStream)->codecpar->ch_layout) < 0)
++            throw std::runtime_error("Failed to copy channel layout");
++        if(mOutputChannelLayout.order == AV_CHANNEL_ORDER_UNSPEC)
 +            av_channel_layout_default(&mOutputChannelLayout, mCodecCtx->ch_layout.nb_channels);
 +
-+        av_channel_layout_copy(&mCodecCtx->ch_layout, &mOutputChannelLayout);
++        if(av_channel_layout_copy(&mCodecCtx->ch_layout, &mOutputChannelLayout) < 0)
++            throw std::runtime_error("Failed to copy channel layout");
 +#else
          mOutputChannelLayout = (*mStream)->codecpar->channel_layout;
          if(mOutputChannelLayout == 0)
@@ -74,7 +78,17 @@ index 997b4e3..df2fc47 100644
      }
      catch(...)
      {
-@@ -346,42 +366,89 @@ void FFmpeg_Decoder::getInfo(int *samplerate, ChannelConfig *chans, SampleType *
+@@ -293,6 +316,9 @@ void FFmpeg_Decoder::close()
+     av_freep(&mDataBuf);
+     av_frame_free(&mFrame);
+     swr_free(&mSwr);
++#if OPENMW_FFMPEG_5_OR_GREATER
++    av_channel_layout_uninit(&mOutputChannelLayout);
++#endif
+ 
+     if(mFormatCtx)
+     {
+@@ -346,42 +372,98 @@ void FFmpeg_Decoder::getInfo(int *samplerate, ChannelConfig *chans, SampleType *
          *type = SampleType_Int16;
      }
  
@@ -90,7 +104,10 @@ index 997b4e3..df2fc47 100644
 -        *chans = ChannelConfig_7point1;
 -    else
 +#if OPENMW_FFMPEG_5_OR_GREATER
-+    switch(mOutputChannelLayout.u.mask)
++    uint64_t layoutMask = (mOutputChannelLayout.order == AV_CHANNEL_ORDER_NATIVE)
++        ? mOutputChannelLayout.u.mask
++        : 0;
++    switch(layoutMask)
 +#else
 +    switch(mOutputChannelLayout)
 +#endif
@@ -128,6 +145,7 @@ index 997b4e3..df2fc47 100644
 +            av_channel_layout_describe(&mCodecCtx->ch_layout, str, sizeof(str));
 +            Log(Debug::Error) << "Unsupported channel layout: "<< str;
 +
++            av_channel_layout_uninit(&mOutputChannelLayout);
 +            if(mCodecCtx->ch_layout.nb_channels == 1)
 +            {
 +                mOutputChannelLayout = AV_CHANNEL_LAYOUT_MONO;
@@ -158,12 +176,14 @@ index 997b4e3..df2fc47 100644
  
      *samplerate = mCodecCtx->sample_rate;
 +#if OPENMW_FFMPEG_5_OR_GREATER
-+    AVChannelLayout ch_layout = mCodecCtx->ch_layout;
-+    if(ch_layout.u.mask == 0)
++    AVChannelLayout ch_layout = {};
++    if(mCodecCtx->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC)
 +        av_channel_layout_default(&ch_layout, mCodecCtx->ch_layout.nb_channels);
++    else if(av_channel_layout_copy(&ch_layout, &mCodecCtx->ch_layout) < 0)
++        throw std::runtime_error("Failed to copy channel layout");
 +
-+    if(mOutputSampleFormat != mCodecCtx->sample_fmt ||
-+       mOutputChannelLayout.u.mask != ch_layout.u.mask)
++    int layoutDiff = av_channel_layout_compare(&mOutputChannelLayout, &ch_layout);
++    if(mOutputSampleFormat != mCodecCtx->sample_fmt || layoutDiff != 0)
 +#else
      int64_t ch_layout = mCodecCtx->channel_layout;
      if(ch_layout == 0)
@@ -174,7 +194,7 @@ index 997b4e3..df2fc47 100644
 +#endif
      {
 +#if OPENMW_FFMPEG_5_OR_GREATER
-+        swr_alloc_set_opts2(&mSwr,                        // SwrContext
++        int ret = swr_alloc_set_opts2(&mSwr,              // SwrContext
 +                          &mOutputChannelLayout,          // output ch layout
 +                          mOutputSampleFormat,            // output sample format
 +                          mCodecCtx->sample_rate, // output sample rate
@@ -183,19 +203,32 @@ index 997b4e3..df2fc47 100644
 +                          mCodecCtx->sample_rate, // input sample rate
 +                          0,                              // logging level offset
 +                          nullptr);                          // log context
++        av_channel_layout_uninit(&ch_layout);
++        if(ret < 0 || !mSwr)
++            throw std::runtime_error("Couldn't allocate SwrContext");
 +#else
          mSwr = swr_alloc_set_opts(mSwr,                   // SwrContext
                            mOutputChannelLayout,           // output ch layout
                            mOutputSampleFormat,            // output sample format
-@@ -391,6 +458,7 @@ void FFmpeg_Decoder::getInfo(int *samplerate, ChannelConfig *chans, SampleType *
+@@ -391,12 +473,17 @@ void FFmpeg_Decoder::getInfo(int *samplerate, ChannelConfig *chans, SampleType *
                            mCodecCtx->sample_rate, // input sample rate
                            0,                              // logging level offset
                            nullptr);                          // log context
-+#endif
          if(!mSwr)
              throw std::runtime_error("Couldn't allocate SwrContext");
++#endif
          int init=swr_init(mSwr);
-@@ -419,7 +487,11 @@ void FFmpeg_Decoder::readAll(std::vector<char> &output)
+         if(init < 0)
+             throw std::runtime_error("Couldn't initialize SwrContext: "+std::to_string(init));
+     }
++#if OPENMW_FFMPEG_5_OR_GREATER
++    else
++        av_channel_layout_uninit(&ch_layout);
++#endif
+ }
+ 
+ size_t FFmpeg_Decoder::read(char *buffer, size_t bytes)
+@@ -419,7 +515,11 @@ void FFmpeg_Decoder::readAll(std::vector<char> &output)
  
      while(getAVAudioData())
      {
@@ -207,7 +240,7 @@ index 997b4e3..df2fc47 100644
                       av_get_bytes_per_sample(mOutputSampleFormat);
          const char *inbuf = reinterpret_cast<char*>(mFrameData[0]);
          output.insert(output.end(), inbuf, inbuf+got);
-@@ -428,7 +500,11 @@ void FFmpeg_Decoder::readAll(std::vector<char> &output)
+@@ -428,7 +528,11 @@ void FFmpeg_Decoder::readAll(std::vector<char> &output)
  
  size_t FFmpeg_Decoder::getSampleOffset()
  {
@@ -219,7 +252,7 @@ index 997b4e3..df2fc47 100644
                  av_get_bytes_per_sample(mOutputSampleFormat);
      return (int)(mNextPts*mCodecCtx->sample_rate) - delay;
  }
-@@ -444,7 +520,11 @@ FFmpeg_Decoder::FFmpeg_Decoder(const VFS::Manager* vfs)
+@@ -444,7 +548,11 @@ FFmpeg_Decoder::FFmpeg_Decoder(const VFS::Manager* vfs)
    , mNextPts(0.0)
    , mSwr(nullptr)
    , mOutputSampleFormat(AV_SAMPLE_FMT_NONE)
@@ -295,4 +328,3 @@ index d8c1c92..3bbbf27 100644
          }
 -- 
 2.56.0
-

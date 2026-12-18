@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 10:25:00 -0800
+Subject: [PATCH] Fix deleted actor iteration in mwmp::Cell
+
+When a LocalActor is deleted (such as disposing a corpse, summon expiry, or an
+ID_OBJECT_DELETE packet), Cell::updateLocal() erased it with
+localActors.erase(it++) and then fell through to an unconditional ++it,
+skipping the next actor or incrementing localActors.end() (undefined behavior /
+crash when deleting the last actor in the map). It also gated isDeleted()
+behind isEnabled(), updateDedicated() never pruned deleted DedicatedActors, and
+uninitializeDedicatedActors(ActorList&) threw std::out_of_range via .at() for
+actors skipped during initialization.
+---
+ apps/openmw/mwmp/Cell.cpp | 57 ++++++++++++++++++++++++++-------------
+ 1 file changed, 38 insertions(+), 19 deletions(-)
+
+diff --git a/apps/openmw/mwmp/Cell.cpp b/apps/openmw/mwmp/Cell.cpp
+index b2d6c4d..f1b8c6e 100644
+--- a/apps/openmw/mwmp/Cell.cpp
++++ b/apps/openmw/mwmp/Cell.cpp
+@@ -75,27 +75,24 @@ void Cell::updateLocal(bool forceUpdate)
+                 delete actor;
+             }
+ 
+-            localActors.erase(it++);
++            it = localActors.erase(it);
++        }
++        else if (actor->getPtr().getRefData().isDeleted())
++        {
++            std::string mapIndex = it->first;
++            LOG_APPEND(TimedLog::LOG_VERBOSE, "- Deleting LocalActor %s whose reference has been deleted",
++                mapIndex.c_str(), getShortDescription().c_str());
++            cellController->removeLocalActorRecord(mapIndex);
++            delete actor;
++            it = localActors.erase(it);
+         }
+         else
+         {
+             if (actor->getPtr().getRefData().isEnabled())
+             {
+-                if (actor->getPtr().getRefData().isDeleted())
+-                {
+-                    std::string mapIndex = it->first;
+-                    LOG_APPEND(TimedLog::LOG_VERBOSE, "- Deleting LocalActor %s whose reference has been deleted",
+-                        mapIndex.c_str(), getShortDescription().c_str());
+-                    cellController->removeLocalActorRecord(mapIndex);
+-                    delete actor;
+-                    localActors.erase(it++);
+-                }
+-                else
+-                {
+-                    // Forcibly update this local actor if its data has never been sent before;
+-                    // otherwise, use the current forceUpdate value
+-                    actor->update(actor->hasSentData ? forceUpdate : true);
+-                }
++                // Forcibly update this local actor if its data has never been sent before;
++                // otherwise, use the current forceUpdate value
++                actor->update(actor->hasSentData ? forceUpdate : true);
+             }
+ 
+             ++it;
+@@ -117,9 +114,25 @@ void Cell::updateLocal(bool forceUpdate)
+ void Cell::updateDedicated(float dt)
+ {
+     if (dedicatedActors.empty()) return;
+-    
+-    for (auto &actor : dedicatedActors)
+-        actor.second->update(dt);
++
++    CellController *cellController = Main::get().getCellController();
++
++    for (auto it = dedicatedActors.begin(); it != dedicatedActors.end();)
++    {
++        DedicatedActor *actor = it->second;
++
++        if (actor->getPtr().getRefData().isDeleted())
++        {
++            cellController->removeDedicatedActorRecord(it->first);
++            delete actor;
++            it = dedicatedActors.erase(it);
++        }
++        else
++        {
++            actor->update(dt);
++            ++it;
++        }
++    }
+ 
+     // Are we the authority over this cell? If so, uninitialize DedicatedActors
+     // after the above update
+@@ -570,9 +583,13 @@ void Cell::uninitializeDedicatedActors(ActorList& actorList)
+     for (const auto &baseActor : actorList.baseActors)
+     {
+         std::string mapIndex = Main::get().getCellController()->generateMapIndex(baseActor);
++        auto it = dedicatedActors.find(mapIndex);
++        if (it == dedicatedActors.end())
++            continue;
++
+         Main::get().getCellController()->removeDedicatedActorRecord(mapIndex);
+-        delete dedicatedActors.at(mapIndex);
+-        dedicatedActors.erase(mapIndex);
++        delete it->second;
++        dedicatedActors.erase(it);
+     }
+ }
+ 
+-- 
+2.56.0

@@ -450,19 +450,37 @@ index e9cec12..92cb354 100644
              QString lookupKey(key);
  
              // Append the section, but only if there is one
-@@ -150,11 +179,8 @@ bool Wizard::IniSettings::writeFile(const QString &path, QTextStream &stream)
-     QFile file(path);
- 
-     if (file.open(QIODevice::ReadWrite | QIODevice::Truncate | QIODevice::Text)) {
+@@ -149,17 +178,18 @@ bool Wizard::IniSettings::writeFile(const QString &path, QTextStream &stream)
+     // Now we reopen the file, this time we write
+-    QFile file(path);
+-
+-    if (file.open(QIODevice::ReadWrite | QIODevice::Truncate | QIODevice::Text)) {
 -        QTextStream in(&file);
 -        in.setCodec(stream.codec());
 -
-         // Write the updated buffer to an empty file
+-        // Write the updated buffer to an empty file
 -        in << buffer;
-+        file.write(QByteArray::fromStdString(encoder.getLegacyEnc(buffer.toStdString())));
-         file.flush();
-         file.close();
-     } else {
+-        file.flush();
+-        file.close();
+-    } else {
++    stream.close();
++
++    std::ofstream file(QFile::encodeName(path).toStdString(), std::ios::out | std::ios::trunc);
++    if (file.fail())
+         return false;
+-    }
++
++    file << encoder.getLegacyEnc(buffer.toStdString());
++    file.flush();
++    if (file.fail())
++        return false;
++
++    file.close();
++    if (file.fail())
++        return false;
+ 
+     return true;
+ }
 diff --git a/apps/wizard/inisettings.hpp b/apps/wizard/inisettings.hpp
 index d425a9b..14d95ce 100644
 --- a/apps/wizard/inisettings.hpp

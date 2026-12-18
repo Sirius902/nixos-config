@@ -7,27 +7,110 @@ OpenMW's FFmpeg 5 support
 (https://gitlab.com/OpenMW/openmw/-/merge_requests/4281) lets
 adjustAudioSettings() rewrite only the output layout's mask, so a quad, 5.1 or
 7.1 track downmixed to stereo kept its channel count, the resampler rejected
-the layout, and the movie played without sound. Adjust a plain mask and
-rebuild the layout from it.
+the layout, and the movie played without sound. Use av_channel_layout_copy,
+av_channel_layout_uninit, av_channel_layout_compare, and AVChannelOrder checks,
+adjust a plain mask, and rebuild the output layout from it.
 ---
- extern/osg-ffmpeg-videoplayer/audiodecoder.cpp | 4 +++-
- 1 file changed, 3 insertions(+), 1 deletion(-)
+ extern/osg-ffmpeg-videoplayer/audiodecoder.cpp | 46 +++++++++++++++++---
+ 1 file changed, 39 insertions(+), 7 deletions(-)
 
 diff --git a/extern/osg-ffmpeg-videoplayer/audiodecoder.cpp b/extern/osg-ffmpeg-videoplayer/audiodecoder.cpp
-index 9a48dff..ff52d37 100644
+index 9a48dff..2c1c7da 100644
 --- a/extern/osg-ffmpeg-videoplayer/audiodecoder.cpp
 +++ b/extern/osg-ffmpeg-videoplayer/audiodecoder.cpp
-@@ -137,7 +137,9 @@ void MovieAudioDecoder::setupFormat()
+@@ -106,6 +106,9 @@ MovieAudioDecoder::~MovieAudioDecoder()
+ 
+     av_frame_free(&mFrame);
+     av_freep(&mDataBuf);
++#if OPENMW_FFMPEG_5_OR_GREATER
++    av_channel_layout_uninit(&mOutputChannelLayout);
++#endif
+ }
+ 
+ void MovieAudioDecoder::setupFormat()
+@@ -116,11 +119,18 @@ void MovieAudioDecoder::setupFormat()
+     AVSampleFormat inputSampleFormat = mAudioContext->sample_fmt;
+ 
+ #if OPENMW_FFMPEG_5_OR_GREATER
+-    AVChannelLayout inputChannelLayout = mAudioContext->ch_layout;
+-    if (inputChannelLayout.u.mask != 0)
+-        mOutputChannelLayout = inputChannelLayout;
++    AVChannelLayout inputChannelLayout = {};
++    if (mAudioContext->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC)
++        av_channel_layout_default(&inputChannelLayout, mAudioContext->ch_layout.nb_channels);
++    else if (av_channel_layout_copy(&inputChannelLayout, &mAudioContext->ch_layout) < 0)
++        fail(std::string("Failed to copy channel layout"));
++
++    av_channel_layout_uninit(&mOutputChannelLayout);
++    uint64_t outputChannelMask = 0;
++    if (inputChannelLayout.order == AV_CHANNEL_ORDER_NATIVE)
++        outputChannelMask = inputChannelLayout.u.mask;
+     else
+-        av_channel_layout_default(&mOutputChannelLayout, mAudioContext->ch_layout.nb_channels);
++        outputChannelMask = (inputChannelLayout.nb_channels == 1) ? AV_CH_LAYOUT_MONO : AV_CH_LAYOUT_STEREO;
+ #else
+     uint64_t inputChannelLayout = mAudioContext->channel_layout;
+     if (inputChannelLayout == 0)
+@@ -133,7 +142,12 @@ void MovieAudioDecoder::setupFormat()
      mOutputSampleFormat = inputSampleFormat;
  
  #if OPENMW_FFMPEG_5_OR_GREATER
 -    adjustAudioSettings(mOutputSampleFormat, mOutputChannelLayout.u.mask, mOutputSampleRate);
-+    uint64_t outputChannelMask = mOutputChannelLayout.u.mask;
 +    adjustAudioSettings(mOutputSampleFormat, outputChannelMask, mOutputSampleRate);
-+    av_channel_layout_from_mask(&mOutputChannelLayout, outputChannelMask);
++    if (av_channel_layout_from_mask(&mOutputChannelLayout, outputChannelMask) < 0)
++    {
++        av_channel_layout_uninit(&inputChannelLayout);
++        fail(std::string("Failed to set output channel layout"));
++    }
  #else
      mOutputChannelLayout = inputChannelLayout;
      adjustAudioSettings(mOutputSampleFormat, mOutputChannelLayout, mOutputSampleRate);
+@@ -141,14 +155,14 @@ void MovieAudioDecoder::setupFormat()
+ 
+     if (inputSampleFormat != mOutputSampleFormat
+         #if OPENMW_FFMPEG_5_OR_GREATER
+-            || inputChannelLayout.u.mask != mOutputChannelLayout.u.mask
++            || av_channel_layout_compare(&inputChannelLayout, &mOutputChannelLayout) != 0
+         #else
+             || inputChannelLayout != mOutputChannelLayout
+         #endif
+             || inputSampleRate != mOutputSampleRate)
+     {
+     #if OPENMW_FFMPEG_5_OR_GREATER
+-        swr_alloc_set_opts2(&mAudioResampler->mSwr,
++        int ret = swr_alloc_set_opts2(&mAudioResampler->mSwr,
+           &mOutputChannelLayout,
+           mOutputSampleFormat,
+           mOutputSampleRate,
+@@ -157,6 +171,9 @@ void MovieAudioDecoder::setupFormat()
+           inputSampleRate,
+           0,                             // logging level offset
+           nullptr);                      // log context
++        av_channel_layout_uninit(&inputChannelLayout);
++        if(ret < 0 || !mAudioResampler->mSwr)
++            fail(std::string("Couldn't allocate SwrContext"));
+     #else
+         mAudioResampler->mSwr = swr_alloc_set_opts(mAudioResampler->mSwr,
+                           mOutputChannelLayout,
+@@ -167,13 +184,17 @@ void MovieAudioDecoder::setupFormat()
+                           inputSampleRate,
+                           0,                             // logging level offset
+                           nullptr);                      // log context
+-    #endif
+-
+         if(!mAudioResampler->mSwr)
+             fail(std::string("Couldn't allocate SwrContext"));
++    #endif
++
+         if(swr_init(mAudioResampler->mSwr) < 0)
+             fail(std::string("Couldn't initialize SwrContext"));
+     }
++#if OPENMW_FFMPEG_5_OR_GREATER
++    else
++        av_channel_layout_uninit(&inputChannelLayout);
++#endif
+ }
+ 
+ int MovieAudioDecoder::synchronize_audio()
 -- 
 2.56.0
-
