@@ -119,6 +119,9 @@ in {
         source = "builtin"
         builtin = "Kanagawa"
 
+        [theme.templates]
+        builtin_ids = ["luciole"]
+
         [wallpaper]
         directory = "~/Pictures/Backgrounds"
       '';
