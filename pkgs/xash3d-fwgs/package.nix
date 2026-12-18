@@ -1,6 +1,7 @@
 {
   lib,
   fetchFromGitHub,
+  fetchpatch,
   stdenv,
   ensureNewerSourcesForZipFilesHook,
   python3,
@@ -44,6 +45,16 @@ in
           nanogl
       '';
     };
+
+    patches = [
+      # TODO(Sirius902) Drop once upstream defines CL_IsFileRequested (broken in fd230fdb42).
+      (fetchpatch {
+        name = "revert-unrequested-file-check.patch";
+        url = "https://github.com/FWGS/xash3d-fwgs/commit/fd230fdb42aa17b09280fc0b9aed3578d581f912.diff";
+        revert = true;
+        hash = "sha256-/ae0Wtz3Cdry0crGxzpNeMnI+ENMcR/jY/ONzgddjpQ=";
+      })
+    ];
 
     nativeBuildInputs = [
       ensureNewerSourcesForZipFilesHook
