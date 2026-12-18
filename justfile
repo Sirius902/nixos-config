@@ -66,4 +66,4 @@ windows-configs dest:
     out=$(nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#windows-configs")
     mkdir -p -- "$1"
     cp -Rf -- "$out"/. "$1"
-    chmod -R u+w -- "$1/helix" "$1/zellij"
+    chmod -R u+w -- "$1/helix" "$1/Zellij"

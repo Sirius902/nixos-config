@@ -288,7 +288,7 @@
               pkgs.runCommandLocal "windows-configs" {} ''
                 install -Dm644 ${configFile."helix/config.toml".source} $out/helix/config.toml
                 install -Dm644 ${configFile."helix/languages.toml".source} $out/helix/languages.toml
-                install -Dm644 ${configFile."zellij/config.kdl".source} $out/zellij/config.kdl
+                install -Dm644 ${configFile."zellij/config.kdl".source} $out/Zellij/config/config.kdl
               '';
           };
 
