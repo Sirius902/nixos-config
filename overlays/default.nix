@@ -285,15 +285,8 @@
   })
 
   (final: prev: {
-    prismlauncher = prev.prismlauncher.overrideAttrs (prevAttrs: {
-      qtWrapperArgs =
-        (prevAttrs.qtWrapperArgs or [])
-        ++ final.lib.optionals final.stdenv.hostPlatform.isLinux [
-          # Java is cronge, some RLCraft mod fails to initialize without fontconfig
-          # in `LD_LIBRARY_PATH`.
-          "--prefix LD_LIBRARY_PATH : ${final.lib.makeLibraryPath [final.fontconfig]}"
-        ];
-    });
+    # An RLCraft mod fails to initialize without fontconfig in `LD_LIBRARY_PATH`.
+    prismlauncher = prev.prismlauncher.override {additionalLibs = [final.fontconfig];};
   })
 
   (final: prev: {
