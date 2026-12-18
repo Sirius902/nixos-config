@@ -58,3 +58,11 @@ deploy-deck host=DECK_HOST:
         --to "ssh://deck@{{ host }}?remote-program=~/.nix-profile/bin/nix-store" "$gen"
     ssh "deck@{{ host }}" "exec '$gen/activate'"
 
+[positional-arguments]
+windows-configs dest:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#windows-configs")
+    mkdir -p -- "$1"
+    cp -Rf -- "$out"/. "$1"
+    chmod -R u+w -- "$1/helix" "$1/zellij"

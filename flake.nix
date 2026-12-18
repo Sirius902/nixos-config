@@ -250,7 +250,21 @@
         legacyPackages = packageSet;
 
         # Keep unavailable packages out of `nix flake check`.
-        packages = lib.filterAttrs (_: p: p.meta.available or true) packageSet;
+        packages =
+          lib.filterAttrs (_: p: p.meta.available or true) packageSet
+          // {
+            windows-configs = let
+              inherit ((self.lib.homeConfiguration {
+                home = "windows";
+                inherit system;
+              }).config.xdg) configFile;
+            in
+              pkgs.runCommandLocal "windows-configs" {} ''
+                install -Dm644 ${configFile."helix/config.toml".source} $out/helix/config.toml
+                install -Dm644 ${configFile."helix/languages.toml".source} $out/helix/languages.toml
+                install -Dm644 ${configFile."zellij/config.kdl".source} $out/zellij/config.kdl
+              '';
+          };
 
         checks =
           packageTests
