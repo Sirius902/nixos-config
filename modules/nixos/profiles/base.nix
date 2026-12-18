@@ -25,7 +25,10 @@
   environment.persistence."/persist" = {
     hideMounts = true;
     directories = [
-      "/etc/NetworkManager/system-connections"
+      {
+        directory = "/etc/NetworkManager/system-connections";
+        mode = "0700";
+      }
       "/etc/ssh"
     ];
     files = ["/etc/machine-id"];

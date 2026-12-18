@@ -23,7 +23,7 @@
       # deny it namespaces so that access can't become pool-wide authority.
       systemd.services.sanoid.serviceConfig = {
         SupplementaryGroups = ["zfs-admin"];
-        RestrictNamespaces = "~user";
+        RestrictNamespaces = true;
       };
     })
   ]);
