@@ -11,9 +11,8 @@
           diskSize = 64 * 1024;
         };
         # TODO(Sirius902) Drop once nixpkgs stops pinning the darwin entry of
-        # `nixos/lib/qemu-common.nix` to `gic-version=2`, which qemu's
-        # virt-11.1 machine rejects under hvf's GICv3-only in-kernel vGIC.
-        # https://github.com/qemu/qemu/commit/37863fff59e0b2c71989f2de906a52935f11ce7b
+        # `nixos/lib/qemu-common.nix` to `virt-11.0`, whose default GICv2 caps
+        # guests at 8 vCPUs (below `cores = 10` above) and skips HVF's GICv3.
         qemu.options = ["-machine gic-version=max"];
       };
     };

@@ -1,4 +1,8 @@
-_: [
+{
+  # Kept when no overlay uses it, so reaching a flake input never means rewiring.
+  # deadnix: skip
+  inputs,
+}: [
   # Merge repo-local maintainers into `lib.maintainers`. `lib` is an attribute
   # of the package set, so `callPackage` hands the extended one to every
   # `pkgs/*/package.nix` and entries read exactly as they would in nixpkgs.

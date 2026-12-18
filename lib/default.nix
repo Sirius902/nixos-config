@@ -24,7 +24,9 @@ in {
 
           ({lib, ...}: {
             networking.hostName = lib.mkIf setHostName host;
+            nix.settings.experimental-features = ["nix-command" "flakes"];
             nixpkgs = nixpkgsConfig;
+            system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
           })
         ]
         ++ extraModules;
@@ -41,7 +43,9 @@ in {
           (../. + "/hosts/${host}/configuration.nix")
 
           {
+            nix.settings.experimental-features = ["nix-command" "flakes"];
             nixpkgs = nixpkgsConfig;
+            system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
           }
         ]
         ++ extraModules;

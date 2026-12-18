@@ -113,9 +113,9 @@
 
         allPackages = import ./pkgs/all-packages.nix {inherit pkgs;};
         overlayNames = let
-          overlays = import ./overlays/default.nix {inherit inputs;};
+          inherit (self.lib.nixpkgsConfig) overlays;
           tryGetNames = o: let
-            result = builtins.tryEval (builtins.attrNames (o {} pkgs));
+            result = builtins.tryEval (builtins.attrNames (o pkgs pkgs));
           in
             if result.success
             then result.value
