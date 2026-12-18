@@ -87,7 +87,7 @@ in
       owner = "KytyPS5";
       repo = "KytyPS5";
       rev = "d3e325159e5ce6cdb580c6f6b360430489fd0cda";
-      hash = "sha256-6pPM6pgavvUKlzpZ2rXw1qNfYgRWqMuOZJm6AIQGpJo=";
+      hash = "sha256-4CpxH4K/+U3tyr5XL0qJLSaokdYEGOwOzorFHKtHVII=";
       postCheckout = ''
         git -C "$out" log -1 --pretty=%ct > "$out/SOURCE_DATE_EPOCH"
 
@@ -101,6 +101,7 @@ in
           imgui \
           magic_enum \
           nlohmann_json \
+          openal-soft \
           spdlog \
           tracy \
           xxHash
