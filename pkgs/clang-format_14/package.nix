@@ -86,8 +86,6 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p $python/bin $python/share/clang/
     mv $out/bin/git-clang-format $python/bin
     mv $out/share/clang/*.py $python/share/clang
-    patchShebangs $python/bin
-    patchShebangs $python/share/clang/
   '';
 
   # Only the python output may depend on python3.

@@ -4,7 +4,7 @@
   fetchFromGitHub,
   nix-update-script,
 }:
-buildGoModule {
+buildGoModule (_: {
   pname = "anchor-server";
   version = "0-unstable-2026-11-15";
 
@@ -40,4 +40,4 @@ buildGoModule {
     maintainers = with lib.maintainers; [sirius902];
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-}
+})
