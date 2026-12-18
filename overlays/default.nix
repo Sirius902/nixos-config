@@ -452,7 +452,14 @@
   })
 
   (final: prev: {
-    dolphin-emu = prev.dolphin-emu.overrideAttrs (prevAttrs: {
+    dolphin-emu = prev.dolphin-emu.overrideAttrs (prevAttrs: let
+      mgba = final.fetchFromGitHub {
+        owner = "mgba-emu";
+        repo = "mgba";
+        rev = "0b40863f64d0940f333fa1c638e75f86f8a26a33";
+        hash = "sha256-ZyeLpAXFDGhuAd55hOZSEdaBEI3yuuJgUwgqVS7YkdA=";
+      };
+    in {
       version = "2609b-unstable-2026-12-14";
 
       src = prevAttrs.src.override {
@@ -465,6 +472,19 @@
           echo "$rev" > $out/COMMIT
         '';
       };
+
+      postPatch =
+        (prevAttrs.postPatch or "")
+        + ''
+          grep -qF 'GIT_TAG ${mgba.rev}' Externals/mGBA/CMakeLists.txt \
+            || { echo "stale mGBA pin" >&2; exit 1; }
+        '';
+
+      cmakeFlags =
+        (prevAttrs.cmakeFlags or [])
+        ++ [
+          (final.lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_MGBA" "${mgba}")
+        ];
 
       # Allow Archipelago's dolphin-memory-engine to read Dolphin's memory
       # via process_vm_readv despite ptrace_scope=1.
