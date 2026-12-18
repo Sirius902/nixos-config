@@ -661,7 +661,7 @@
 
         leaveDotGit = false;
         postFetch = ''
-          echo 4a70679d0adcd17220568f5c18d2d4005eeea0a2 > $out/COMMIT
+          echo "$rev" > $out/COMMIT
         '';
       };
 
@@ -670,22 +670,21 @@
       qtWrapperArgs =
         (prevAttrs.qtWrapperArgs or [])
         ++ final.lib.optionals final.stdenv.hostPlatform.isLinux (let
-          allowPtrace = final.stdenv.mkDerivation {
-            name = "allow-ptrace";
-            dontUnpack = true;
-            installPhase = ''
-              mkdir -p $out/lib
-              $CC -shared -fPIC -o $out/lib/allow-ptrace.so -x c - <<'CSRC'
-              #include <sys/prctl.h>
-              __attribute__((constructor))
-              static void allow_ptrace(void) {
-                prctl(0x59616d61, -1L, 0, 0, 0);
-              }
-              CSRC
-            '';
-          };
+          allowPtrace = final.runCommandCC "allow-ptrace" {} ''
+            mkdir -p $out/lib
+            $CC -shared -fPIC -o $out/lib/allow-ptrace.so -x c - <<'CSRC'
+            #include <sys/prctl.h>
+            __attribute__((constructor))
+            static void allow_ptrace(void) {
+              prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);
+            }
+            CSRC
+          '';
         in [
-          "--prefix LD_PRELOAD : ${allowPtrace}/lib/allow-ptrace.so"
+          "--prefix"
+          "LD_PRELOAD"
+          ":"
+          "${allowPtrace}/lib/allow-ptrace.so"
         ]);
 
       passthru =
