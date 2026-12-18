@@ -26,23 +26,20 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "Sirius902";
     repo = "gcviewer";
     rev = "eb1b0e9ad499dbcc2cb90b4a2c133be689c8e2c6";
-    sha256 = "sha256-U8cyKJ8bWGwFaDowLsI4yhvThvstOcaWkvk2KAIT12A=";
+    hash = "sha256-U8cyKJ8bWGwFaDowLsI4yhvThvstOcaWkvk2KAIT12A=";
   };
 
   cargoBuildFlags = ["--no-default-features"];
   cargoHash = "sha256-ubrVF6WQg1brQoYJxY1sgNnWxwGr+FadO+C+EPJbeRU=";
 
-  nativeBuildInputs =
-    [
-      copyDesktopItems
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      pkg-config
-      autoPatchelfHook
-    ];
+  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+    copyDesktopItems
+    pkg-config
+    autoPatchelfHook
+  ];
 
   runtimeDependencies = lib.optionals stdenv.hostPlatform.isLinux [
-    # TODO(Sirius902) What in the world is calling dlopen for `libgcc_s.so.1`??
+    # glibc unwinding and Mesa/Vulkan drivers dlopen libgcc_s.so.1 without a DT_NEEDED entry.
     stdenv.cc.cc.lib
     libxkbcommon
     vulkan-loader
@@ -60,13 +57,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ]
     ++ finalAttrs.runtimeDependencies;
 
-  postInstall = ''
+  __structuredAttrs = true;
+
+  postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
     install -Dm644 resource/icon.png $out/share/pixmaps/gcviewer.png
   '';
 
   env.GCVIEWER_VERSION = "v${finalAttrs.version}";
 
-  desktopItems = [
+  desktopItems = lib.optionals stdenv.hostPlatform.isLinux [
     (makeDesktopItem {
       name = "gcviewer";
       icon = "gcviewer";
@@ -87,6 +86,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   meta = {
     description = "Customizable input viewer";
     homepage = "https://github.com/Sirius902/gcviewer";
+    license = lib.licenses.asl20;
     maintainers = with lib.maintainers; [sirius902];
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
     mainProgram = "gcviewer";

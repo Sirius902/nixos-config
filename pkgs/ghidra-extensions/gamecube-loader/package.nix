@@ -5,76 +5,72 @@
   fetchFromGitHub,
   ant,
   nix-update-script,
-}: let
+}:
+ghidra.buildGhidraExtension (finalAttrs: {
+  pname = "GameCubeLoader";
   version = "1.3.2-unstable-2026-12-17";
-  self = ghidra.buildGhidraExtension {
-    pname = "GameCubeLoader";
-    inherit version;
 
-    src = fetchFromGitHub {
-      owner = "Cuyler36";
-      repo = "Ghidra-GameCube-Loader";
-      rev = "78f0a72852330010060bd92c30cc4d30f5a3d0fb";
-      hash = "sha256-x1a+1RJwbwjfis7SGgOsuYpdgAJ6ZFEvR5FAzodWXWQ=";
-    };
+  src = fetchFromGitHub {
+    owner = "Cuyler36";
+    repo = "Ghidra-GameCube-Loader";
+    rev = "78f0a72852330010060bd92c30cc4d30f5a3d0fb";
+    hash = "sha256-x1a+1RJwbwjfis7SGgOsuYpdgAJ6ZFEvR5FAzodWXWQ=";
+  };
 
-    nativeBuildInputs = [ant];
+  nativeBuildInputs = [ant];
 
-    postPatch = ''
-      substituteInPlace build.gradle \
-        --replace-fail '-''${getGitHash()}' '-${version}'
+  strictDeps = true;
+  __structuredAttrs = true;
 
-      # FUTURE(Sirius902) git patch for these?
-      substituteInPlace data/buildLanguage.xml \
-        --replace-fail \
+  postPatch = ''
+    substituteInPlace build.gradle \
+      --replace-fail '-''${getGitHash()}' '-${finalAttrs.version}'
+
+    # FUTURE(Sirius902) git patch for these?
+    substituteInPlace data/buildLanguage.xml \
+      --replace-fail \
         '<import file="../.antProperties.xml" optional="false" />' \
-        '<import file="../.antProperties.xml" optional="true" />'
-
-      substituteInPlace data/buildLanguage.xml \
-        --replace-fail \
+        '<import file="../.antProperties.xml" optional="true" />' \
+      --replace-fail \
         '<arg value="-i"/>' \
-        ""
-
-      substituteInPlace data/buildLanguage.xml \
-        --replace-fail \
+        "" \
+      --replace-fail \
         '<arg value="sleighArgs.txt"/>' \
         ""
 
-      substituteInPlace src/main/java/gamecubeloader/rso/RSOHeader.java \
-        --replace-fail \
-        'public boolean IsValid(BinaryReader reader)' \
-        'public boolean IsValid(BinaryReader reader) throws IOException'
-    '';
+    substituteInPlace src/main/java/gamecubeloader/rso/RSOHeader.java \
+      --replace-fail \
+      'public boolean IsValid(BinaryReader reader)' \
+      'public boolean IsValid(BinaryReader reader) throws IOException'
+  '';
 
-    configurePhase = ''
-      runHook preConfigure
+  configurePhase = ''
+    runHook preConfigure
 
-      # this doesn't really compile, it compresses sinc into sla
-      pushd data
-      ant -f buildLanguage.xml -Dghidra.install.dir=${ghidra}/lib/ghidra sleighCompile
-      popd
+    # this doesn't really compile, it compresses sinc into sla
+    pushd data
+    ant -f buildLanguage.xml -Dghidra.install.dir=${ghidra}/lib/ghidra sleighCompile
+    popd
 
-      runHook postConfigure
-    '';
+    runHook postConfigure
+  '';
 
-    gradleBuildTask = "buildExtension";
-
-    __darwinAllowLocalNetworking = true;
-
-    mitmCache = gradle.fetchDeps {
-      pkg = self;
-      data = ./deps.json;
-    };
-
-    passthru.updateScript = nix-update-script {extraArgs = ["--version=branch"];};
-
-    meta = {
-      description = "Nintendo GameCube Binary Loader for Ghidra";
-      homepage = "https://github.com/Cuyler36/Ghidra-GameCube-Loader";
-      license = lib.licenses.asl20;
-      maintainers = with lib.maintainers; [sirius902];
-      platforms = lib.platforms.unix;
-    };
+  mitmCache = gradle.fetchDeps {
+    pkg = finalAttrs.finalPackage;
+    data = ./deps.json;
   };
-in
-  self
+
+  passthru.updateScript = nix-update-script {extraArgs = ["--version=branch"];};
+
+  meta = {
+    description = "Nintendo GameCube Binary Loader for Ghidra";
+    homepage = "https://github.com/Cuyler36/Ghidra-GameCube-Loader";
+    sourceProvenance = with lib.sourceTypes; [
+      fromSource
+      binaryBytecode
+    ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [sirius902];
+    platforms = lib.platforms.unix;
+  };
+})

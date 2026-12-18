@@ -109,7 +109,6 @@ in {
 
   strictDeps = true;
   __structuredAttrs = true;
-  enableParallelBuilding = true;
 
   # Upstream installs to `RUNTIME DESTINATION .`, which would litter the top
   # level of $out.
@@ -141,6 +140,7 @@ in {
 
   meta = {
     homepage = "https://github.com/leggettc18/SequenceOTRizer";
+    changelog = "https://github.com/leggettc18/SequenceOTRizer/releases/tag/${finalAttrs.src.tag}";
     description = "Packs custom Ocarina of Time sequences into an OTR archive";
     license = lib.licenses.mit;
     mainProgram = "SequenceOTRizer";

@@ -2,7 +2,7 @@
   lib,
   stdenv,
   fetchurl,
-  p7zip,
+  _7zz,
   jq,
   autoPatchelfHook,
   zlib,
@@ -19,13 +19,18 @@ stdenv.mkDerivation (finalAttrs: {
   nativeBuildInputs = [
     autoPatchelfHook
     jq
-    p7zip
+    _7zz
   ];
 
   buildInputs = [
     stdenv.cc.cc.lib
     zlib
   ];
+
+  strictDeps = true;
+  __structuredAttrs = true;
+  dontConfigure = true;
+  dontBuild = true;
 
   autoPatchelfIgnoreMissingDeps = [
     "liblttng-ust.so.0"
@@ -37,7 +42,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   unpackPhase = ''
     runHook preUnpack
-    7z x -osource $src
+    7zz x -osource $src
     runHook postUnpack
   '';
 
@@ -63,6 +68,7 @@ stdenv.mkDerivation (finalAttrs: {
   meta = {
     description = "Enemy randomizer for The Legend of Zelda: A Link to the Past";
     homepage = "https://github.com/Ijwu/Enemizer";
+    changelog = "https://github.com/Ijwu/Enemizer/releases/tag/${finalAttrs.version}";
     sourceProvenance = [lib.sourceTypes.binaryNativeCode];
     license = lib.licenses.wtfpl;
     mainProgram = "enemizer-cli";

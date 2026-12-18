@@ -7,7 +7,7 @@
   sequence-otrizer,
   stdenvNoCC,
 }:
-stdenvNoCC.mkDerivation {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "ganondorfs-organ";
   version = "0-unstable-2026-10-19";
 
@@ -60,7 +60,7 @@ stdenvNoCC.mkDerivation {
 
   installPhase = ''
     runHook preInstall
-    install -Dm444 -t $out/share/ganondorfs-organ mods/ganondorfsorgan.otr
+    install -Dm444 -t $out/share/${finalAttrs.pname} mods/ganondorfsorgan.otr
     runHook postInstall
   '';
 
@@ -70,7 +70,7 @@ stdenvNoCC.mkDerivation {
   installCheckPhase = ''
     runHook preInstallCheck
 
-    python3 ${sequence-otrizer.checkOtr} data/Music "$out/share/ganondorfs-organ/ganondorfsorgan.otr"
+    python3 ${sequence-otrizer.checkOtr} data/Music "$out/share/${finalAttrs.pname}/ganondorfsorgan.otr"
 
     runHook postInstallCheck
   '';
@@ -95,4 +95,4 @@ stdenvNoCC.mkDerivation {
     platforms = lib.platforms.all;
     maintainers = with lib.maintainers; [sirius902];
   };
-}
+})

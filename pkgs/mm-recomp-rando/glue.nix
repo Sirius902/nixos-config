@@ -41,6 +41,9 @@ in
       python311
     ];
 
+    strictDeps = true;
+    __structuredAttrs = true;
+
     hardeningDisable = ["format"];
 
     postPatch = ''
@@ -48,7 +51,7 @@ in
       add_library(python_standalone INTERFACE)
       target_include_directories(python_standalone INTERFACE "${python311}/include/python3.11")
       target_link_libraries(python_standalone INTERFACE "${python311}/lib/libpython3.11.so")
-      set(PYTHON_EXE "${pythonEnv}/bin/python3.11")
+      set(PYTHON_EXE "${pythonEnv.interpreter}")
       function(link_python_standalone TARGET_NAME)
       endfunction()
       EOF
@@ -156,7 +159,7 @@ in
           cd $TMPDIR
           mkdir -p players out
           cp ${yaml} players/Player1.yaml
-          ${python311}/bin/python3.11 -I ${script}
+          ${lib.getExe python311} -I ${script}
           ls out/AP_*_solo.zip
           touch $out
         '';

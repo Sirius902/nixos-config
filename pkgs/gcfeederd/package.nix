@@ -21,26 +21,23 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "Sirius902";
     repo = "gcfeeder";
     rev = "6b157c7e56e8b1c28f1f72b5e0ac49ea48fe3cad";
-    sha256 = "sha256-6jtMsRH4NXqmZr0ubcybz0grYLpx8eNNZXHatFWlCfM=";
+    hash = "sha256-6jtMsRH4NXqmZr0ubcybz0grYLpx8eNNZXHatFWlCfM=";
   };
 
   cargoBuildFlags = ["-p" "gcfeederd" "--no-default-features"];
   cargoHash = "sha256-OHQnnYG1yK5kRWBJgdM87InCVzvAS2SXeMd283wlhfo=";
 
-  # TODO(Sirius902) Remove once these tests pass.
+  # TODO(Sirius902) Drop once upstream fixes stick inversion rounding in these two tests.
   checkFlags = map (t: "--skip=${t}") [
     "layers::mm_vc::tests::inv_vc_main_stick_works"
     "layers::z64_gc::tests::inv_gc_main_stick_works"
   ];
 
-  nativeBuildInputs =
-    [
-      copyDesktopItems
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      pkg-config
-      autoPatchelfHook
-    ];
+  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+    copyDesktopItems
+    pkg-config
+    autoPatchelfHook
+  ];
 
   runtimeDependencies = lib.optionals stdenv.hostPlatform.isLinux [
     libappindicator-gtk3
@@ -54,7 +51,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     ]
     ++ finalAttrs.runtimeDependencies;
 
-  postInstall = ''
+  __structuredAttrs = true;
+
+  postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
     mkdir -p $out/lib/udev/rules.d
     cp rules/50-gcfeederd.rules $out/lib/udev/rules.d/
 
@@ -63,7 +62,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   env.GCFEEDER_VERSION = "v${finalAttrs.version}";
 
-  desktopItems = [
+  desktopItems = lib.optionals stdenv.hostPlatform.isLinux [
     (makeDesktopItem {
       name = "gcfeederd";
       icon = "gcfeederd";

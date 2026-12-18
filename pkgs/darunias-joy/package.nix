@@ -7,7 +7,7 @@
   sequence-otrizer,
   stdenvNoCC,
 }:
-stdenvNoCC.mkDerivation {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "darunias-joy";
   version = "0-unstable-2026-12-01";
 
@@ -110,7 +110,7 @@ stdenvNoCC.mkDerivation {
 
   installPhase = ''
     runHook preInstall
-    install -Dm444 -t $out/share/darunias-joy mods/daruniasjoy.otr
+    install -Dm444 -t $out/share/${finalAttrs.pname} mods/daruniasjoy.otr
     runHook postInstall
   '';
 
@@ -120,7 +120,7 @@ stdenvNoCC.mkDerivation {
   installCheckPhase = ''
     runHook preInstallCheck
 
-    python3 ${sequence-otrizer.checkOtr} data/Music "$out/share/darunias-joy/daruniasjoy.otr"
+    python3 ${sequence-otrizer.checkOtr} data/Music "$out/share/${finalAttrs.pname}/daruniasjoy.otr"
 
     runHook postInstallCheck
   '';
@@ -145,4 +145,4 @@ stdenvNoCC.mkDerivation {
     platforms = lib.platforms.all;
     maintainers = with lib.maintainers; [sirius902];
   };
-}
+})

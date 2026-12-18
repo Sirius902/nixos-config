@@ -32,8 +32,9 @@ stdenv.mkDerivation (finalAttrs: {
   sourceRoot = "llvm-project-${finalAttrs.version}.src/llvm";
 
   patches = [
-    # [ADT] Add `<cstdint>` to SmallVector, needed with GCC 15.
+    # Include <cstdint> in SmallVector for GCC 15 https://github.com/llvm/llvm-project/commit/7e44305041d96b064c197216b931ae3917a34ac1
     (fetchpatch {
+      name = "smallvector-include-cstdint.patch";
       url = "https://github.com/llvm/llvm-project/commit/7e44305041d96b064c197216b931ae3917a34ac1.diff";
       stripLen = 1;
       hash = "sha256-1htuzsaPHbYgravGc1vrR8sqpQ/NSQ8PUZeAU8ucCFk=";
@@ -121,6 +122,7 @@ stdenv.mkDerivation (finalAttrs: {
       ++ lib.platforms.m68k
       ++ lib.platforms.loongarch64;
     identifiers.cpeParts.vendor = "llvm";
+    maintainers = with lib.maintainers; [sirius902];
     mainProgram = "clang-format";
   };
 })

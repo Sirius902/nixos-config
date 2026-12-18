@@ -6,7 +6,7 @@
   n64recomp,
   nix-update-script,
 }:
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "mm-recomp-rando";
   version = "0-unstable-2026-08-04";
 
@@ -32,12 +32,14 @@ stdenv.mkDerivation {
     "MOD_TOOL=${lib.getExe' n64recomp "RecompModTool"}"
   ];
 
+  strictDeps = true;
+  __structuredAttrs = true;
   enableParallelBuilding = true;
 
   installPhase = ''
     runHook preInstall
 
-    install -Dm644 -t $out/share/mm-recomp-rando mm_recomp_rando/*.nrm
+    install -Dm644 -t $out/share/${finalAttrs.pname} mm_recomp_rando/*.nrm
 
     runHook postInstall
   '';
@@ -61,4 +63,4 @@ stdenv.mkDerivation {
     maintainers = with lib.maintainers; [sirius902];
     platforms = ["x86_64-linux"];
   };
-}
+})

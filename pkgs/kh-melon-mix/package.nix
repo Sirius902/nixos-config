@@ -30,7 +30,7 @@ melonds.overrideAttrs (prevAttrs: {
 
   qtWrapperArgs =
     (prevAttrs.qtWrapperArgs or [])
-    ++ lib.optionals stdenv.hostPlatform.isLinux ["--set QT_QPA_PLATFORM xcb"];
+    ++ lib.optionals stdenv.hostPlatform.isLinux ["--set" "QT_QPA_PLATFORM" "xcb"];
 
   # A bare melonDS collides with nixpkgs' melonds in a profile, so rename the
   # entry point on both platforms.
@@ -59,7 +59,6 @@ melonds.overrideAttrs (prevAttrs: {
   in
     (prevAttrs.postFixup or "")
     + ''
-      # Setup cwd to a directory where we can install custom assets.
       wrapProgram ${program} \
         --run 'CWD_DIR="''${XDG_CONFIG_HOME:-$HOME/.config}/kh-melon-mix"; mkdir -p "$CWD_DIR"; cd "$CWD_DIR"'
     ''
@@ -76,8 +75,9 @@ melonds.overrideAttrs (prevAttrs: {
   };
 
   meta =
-    (prevAttrs.meta or {})
+    (removeAttrs (prevAttrs.meta or {}) ["longDescription"])
     // {
+      description = "Modified melonDS emulator for playing Kingdom Hearts DS games on PC";
       homepage = "https://github.com/vitor251093/KHMelonMix";
       mainProgram = "MelonMix";
       maintainers = with lib.maintainers; [sirius902];

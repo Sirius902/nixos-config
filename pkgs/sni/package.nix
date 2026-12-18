@@ -21,6 +21,8 @@ buildGoModule (finalAttrs: {
 
   vendorHash = "sha256-o4CShxZ8HUL2zcIEcdhr7xTjuVUIPj86zyRTYgsC6dc=";
 
+  __structuredAttrs = true;
+
   nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [pkg-config];
 
   buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
@@ -34,7 +36,7 @@ buildGoModule (finalAttrs: {
     "-s"
     "-w"
     "-X main.version=v${finalAttrs.version}"
-    "-X main.commit=${finalAttrs.src.rev}"
+    "-X main.commit=${finalAttrs.src.tag}"
     "-X main.builtBy=nix"
   ];
 
@@ -48,6 +50,7 @@ buildGoModule (finalAttrs: {
   meta = {
     description = "Interface for retro game consoles to communicate with the outside world";
     homepage = "https://github.com/alttpo/sni";
+    changelog = "https://github.com/alttpo/sni/releases/tag/${finalAttrs.src.tag}";
     license = lib.licenses.mit;
     mainProgram = "sni";
     maintainers = with lib.maintainers; [sirius902];
