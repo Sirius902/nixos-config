@@ -1,4 +1,4 @@
-# Sven Co-op dedicated server for a microVM guest (modules/microvms). It
+# Sven Co-op dedicated server for a microVM guest (modules/nixos/microvms). It
 # updates itself anonymously before every start; `vm console` reaches its
 # console, and all output goes to the journal.
 {

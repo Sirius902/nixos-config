@@ -1,4 +1,4 @@
-# Minecraft servers for a microVM guest (modules/microvms). Each server runs as
+# Minecraft servers for a microVM guest (modules/nixos/microvms). Each server runs as
 # `mc-<name>` from a foreground `start.sh`, reads its console from a FIFO and
 # logs to the journal; `vm console` and the host's snapshots reach it through
 # the guest's control port.

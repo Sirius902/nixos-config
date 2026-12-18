@@ -1,4 +1,4 @@
-# TES3MP dedicated server for a microVM guest (modules/microvms). Every start
+# TES3MP dedicated server for a microVM guest (modules/nixos/microvms). Every start
 # links the packaged CoreScripts into the server's home, beside the world it
 # saves there. It has no console; all output goes to the journal.
 {

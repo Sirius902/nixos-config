@@ -10,7 +10,7 @@
   assertions = [
     {
       assertion = lib.versionOlder pkgs.linuxPackages.kernel.version "7.3";
-      message = "nixpkgs' default kernel is now ${pkgs.linuxPackages.kernel.version}; drop the Linux 7.3 pin in modules/kernel.nix.";
+      message = "nixpkgs' default kernel is now ${pkgs.linuxPackages.kernel.version}; drop the Linux 7.3 pin in modules/nixos/kernel.nix.";
     }
   ];
 }

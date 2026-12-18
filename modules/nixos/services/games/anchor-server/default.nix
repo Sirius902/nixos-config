@@ -1,5 +1,5 @@
 # Anchor: the multiplayer sync server for Harbor Masters 64 ports, for a
-# microVM guest (modules/microvms). The admin console (`list`, `messageAll`,
+# microVM guest (modules/nixos/microvms). The admin console (`list`, `messageAll`,
 # `disableAll`, `deleteRoom`, `stop`) is reached with `vm console`; all output
 # goes to the journal.
 {
