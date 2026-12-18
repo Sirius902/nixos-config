@@ -55,13 +55,13 @@
 in
   clangStdenv.mkDerivation (finalAttrs: {
     pname = "kytyps5-chenxiao";
-    version = "0-unstable-2026-11-05";
+    version = "0-unstable-2026-11-22";
 
     src = fetchFromGitHub {
       owner = "chenxiao07";
       repo = "KytyPS5";
-      rev = "93a042eae9ff3fb6011ebf4d5aa04f214a5e5e2c";
-      hash = "sha256-p+3qwoeOpc2rh0CYd7uZ98LhGL3EEaMRnvIn1s4WLKU=";
+      rev = "216ce7f16795fd1a2d83fd011585989152982725";
+      hash = "sha256-3AcjKhXFCDyoF8qLH5fxHOg2uezTm6hu8Jp8Z3rZzsE=";
       postCheckout = ''
         git -C "$out" log -1 --pretty=%ct > "$out/SOURCE_DATE_EPOCH"
 
