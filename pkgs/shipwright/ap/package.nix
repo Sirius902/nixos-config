@@ -19,7 +19,7 @@
   libpng,
   imagemagick,
   zenity,
-  makeWrapper,
+  makeBinaryWrapper,
   darwin,
   libicns,
   libzip,
@@ -117,7 +117,7 @@ stdenv.mkDerivation (finalAttrs: let
     owner = "briaguya-ai";
     repo = "single-header-metal-cpp";
     tag = "macOS13_iOS16";
-    hash = "sha256-CSYIpmq478bla2xoPL/cGYKIWAeiORxyFFZr0+ixd7I";
+    hash = "sha256-CSYIpmq478bla2xoPL/cGYKIWAeiORxyFFZr0+ixd7I=";
   };
 
   wswrap = applyPatches {
@@ -128,8 +128,9 @@ stdenv.mkDerivation (finalAttrs: let
       hash = "sha256-BmRgWnIeTyH8B2kDF/7KsEy0dcoq+ckKyxzbrHdK/no=";
     };
     patches = [
+      # Fix compatibility with Boost 1.87 https://github.com/black-sliver/wswrap/commit/455e50470f4b4213d654251ad5ca223370f99287
       (fetchpatch {
-        name = "boost-1_87-fix.patch";
+        name = "boost-1-87-fix.patch";
         url = "https://github.com/black-sliver/wswrap/commit/455e50470f4b4213d654251ad5ca223370f99287.diff";
         hash = "sha256-aaLP2fw4s5H8X1b/N+ZiTocCZhu+U0J7hosZ1N36E9k=";
       })
@@ -168,9 +169,13 @@ in {
   };
 
   patches = [
+    # macOS sandbox lacks sips/iconutil and fixup_bundle breaks Nix dylib paths.
     ../darwin-fixes.patch
-    ../disable-downloading-stb_image.patch
+    # Nix sandbox has no network access to download stb_image.h at configure time.
+    ./disable-downloading-stb_image.patch
+    # Upstream forces static OpenSSL outside Fedora and reads /etc/os-release.
     ./disable-openssl-check.patch
+    # Install cacert.pem from the FetchContent store dir instead of the build tree.
     ./sslcertstore-dir.patch
     # Fix building with GCC 16 https://github.com/Kenix3/libultraship/pull/1100
     (fetchpatch {
@@ -188,14 +193,14 @@ in {
       ninja
       pkg-config
       python3
-      imagemagick
-      makeWrapper
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       lsb-release
       copyDesktopItems
+      makeBinaryWrapper
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
+      imagemagick
       libicns
       darwin.autoSignDarwinBinariesHook
       fixDarwinDylibNames
@@ -216,7 +221,6 @@ in {
       libogg
       libvorbis
       bzip2
-      libx11
       asio
       openssl
       valijson
@@ -224,6 +228,7 @@ in {
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       libGL
       libpulseaudio
+      libx11
       zenity
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
@@ -259,7 +264,6 @@ in {
 
   strictDeps = true;
   __structuredAttrs = true;
-  enableParallelBuilding = true;
 
   dontAddPrefix = true;
 
@@ -325,15 +329,13 @@ in {
       # the official bundle. We move them to the right place and symlink them
       # back, as that's where the game expects them.
       mv $out/share/Resources $out/Applications/soh-ap.app/Contents/Resources
-      mv $out/share/shipwright-ap/** $out/Applications/soh-ap.app/Contents/Resources
+      mv $out/share/shipwright-ap/* $out/Applications/soh-ap.app/Contents/Resources
       rm -rf $out/share/shipwright-ap
       ln -s $out/Applications/soh-ap.app/Contents/Resources $out/share/shipwright-ap
 
-      # Copy icons
       cp -r ../build/macosx/soh.icns $out/Applications/soh-ap.app/Contents/Resources/soh.icns
 
-      # TODO(Sirius902) This seems like an issue upstream in ship maybe?
-      # Move gamecontrollerdb.txt to the proper place for app bundle
+      # TODO(Sirius902) Drop once upstream's macOS bundle install places gamecontrollerdb.txt in Resources.
       install -Dm644 ${sdl_gamecontrollerdb}/share/gamecontrollerdb.txt \
         $out/Applications/soh-ap.app/Contents/Resources/gamecontrollerdb.txt
     ''
@@ -350,9 +352,12 @@ in {
       install -Dm644 -t $out/share/licenses/shipwright-ap/thread_pool ${thread_pool}/LICENSE.txt
     '';
 
-  postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
+  preFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
     wrapProgram $out/share/shipwright-ap/soh.elf --prefix PATH ":" ${lib.makeBinPath [zenity]}
   '';
+
+  stripDebugList = lib.optionals stdenv.hostPlatform.isLinux ["share/${finalAttrs.pname}"];
+  separateDebugInfo = true;
 
   desktopItems = [
     (makeDesktopItem {

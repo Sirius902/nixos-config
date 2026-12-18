@@ -18,7 +18,7 @@
   libpng,
   imagemagick,
   zenity,
-  makeWrapper,
+  makeBinaryWrapper,
   darwin,
   libicns,
   libzip,
@@ -116,7 +116,7 @@ stdenv.mkDerivation (finalAttrs: let
     owner = "briaguya-ai";
     repo = "single-header-metal-cpp";
     tag = "macOS13_iOS16";
-    hash = "sha256-CSYIpmq478bla2xoPL/cGYKIWAeiORxyFFZr0+ixd7I";
+    hash = "sha256-CSYIpmq478bla2xoPL/cGYKIWAeiORxyFFZr0+ixd7I=";
   };
 in {
   pname = "2ship2harkinian";
@@ -139,7 +139,9 @@ in {
   };
 
   patches = [
+    # macOS sandbox lacks sips/iconutil and fixup_bundle breaks Nix dylib paths.
     ./darwin-fixes.patch
+    # Nix sandbox has no network access to download stb_image.h at configure time.
     ./disable-downloading-stb_image.patch
   ];
 
@@ -149,14 +151,14 @@ in {
       ninja
       pkg-config
       python3
-      imagemagick
-      makeWrapper
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       lsb-release
       copyDesktopItems
+      makeBinaryWrapper
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
+      imagemagick
       libicns
       darwin.autoSignDarwinBinariesHook
       fixDarwinDylibNames
@@ -176,11 +178,11 @@ in {
       libogg
       libvorbis
       bzip2
-      libx11
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       libGL
       libpulseaudio
+      libx11
       zenity
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
@@ -209,7 +211,6 @@ in {
 
   strictDeps = true;
   __structuredAttrs = true;
-  enableParallelBuilding = true;
 
   dontAddPrefix = true;
 
@@ -263,15 +264,13 @@ in {
       # the official bundle. We move them to the right place and symlink them
       # back, as that's where the game expects them.
       mv $out/share/Resources $out/Applications/2s2h.app/Contents/Resources
-      mv $out/share/2ship2harkinian/** $out/Applications/2s2h.app/Contents/Resources
+      mv $out/share/2ship2harkinian/* $out/Applications/2s2h.app/Contents/Resources
       rm -rf $out/share/2ship2harkinian
       ln -s $out/Applications/2s2h.app/Contents/Resources $out/share/2ship2harkinian
 
-      # Copy icons
       cp -r ../build/macosx/2s2h.icns $out/Applications/2s2h.app/Contents/Resources/2s2h.icns
 
-      # TODO(Sirius902) This seems like an issue upstream in ship maybe?
-      # Move gamecontrollerdb.txt to the proper place for app bundle
+      # TODO(Sirius902) Drop once upstream's macOS bundle install places gamecontrollerdb.txt in Resources.
       install -Dm644 ${sdl_gamecontrollerdb}/share/gamecontrollerdb.txt \
         $out/Applications/2s2h.app/Contents/Resources/gamecontrollerdb.txt
     ''
@@ -284,9 +283,12 @@ in {
       install -Dm644 -t $out/share/licenses/2ship2harkinian/thread_pool ${thread_pool}/LICENSE.txt
     '';
 
-  postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
+  preFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
     wrapProgram $out/share/2ship2harkinian/2s2h.elf --prefix PATH ":" ${lib.makeBinPath [zenity]}
   '';
+
+  stripDebugList = lib.optionals stdenv.hostPlatform.isLinux ["share/${finalAttrs.pname}"];
+  separateDebugInfo = true;
 
   desktopItems = [
     (makeDesktopItem {

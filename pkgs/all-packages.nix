@@ -36,7 +36,13 @@
   japas-jams = pkgs.callPackage ./japas-jams/package.nix {};
 
   shipwright = pkgs.callPackage ./shipwright/package.nix {};
-  shipwright_stable = pkgs.callPackage ./shipwright/stable.nix {};
+  shipwright_stable =
+    (pkgs.callPackage ./shipwright/package.nix {
+      appName = "soh-stable";
+      desktopName = "Ship of Harkinian (Stable)";
+      hasAssetsLicense = false;
+    })
+    .overrideAttrs (import ./shipwright/stable.nix {inherit (pkgs) lib nix-update-script stdenv;});
   shipwright-ap = pkgs.callPackage ./shipwright/ap/package.nix {};
   _2ship2harkinian = pkgs.callPackage ./_2ship2harkinian/package.nix {};
 
