@@ -38,7 +38,6 @@ in {
           mangohud
         ];
         extraCompatPackages = with pkgs; [
-          proton-ge-bin
         ];
       };
       gamescope = {
