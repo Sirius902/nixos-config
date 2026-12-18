@@ -449,25 +449,64 @@
 
       # Allow Archipelago's dolphin-memory-engine to read Dolphin's memory
       # via process_vm_readv despite ptrace_scope=1.
-      qtWrapperArgs =
-        (prevAttrs.qtWrapperArgs or [])
-        ++ final.lib.optionals final.stdenv.hostPlatform.isLinux (let
+      postFixup =
+        (prevAttrs.postFixup or "")
+        + final.lib.optionalString final.stdenv.hostPlatform.isLinux (let
           allowPtrace = final.runCommandCC "allow-ptrace" {} ''
             mkdir -p $out/lib
-            $CC -shared -fPIC -o $out/lib/allow-ptrace.so -x c - <<'CSRC'
+            $CC -shared -fPIC -Wall -Wextra -Werror \
+              -DSELF_PATH="\"$out/lib/allow-ptrace.so\"" \
+              -o $out/lib/allow-ptrace.so -x c - <<'CSRC'
+            #include <stdlib.h>
+            #include <string.h>
             #include <sys/prctl.h>
+
             __attribute__((constructor))
             static void allow_ptrace(void) {
-              prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);
+              prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0UL, 0UL, 0UL);
+              const char *preload = getenv("LD_PRELOAD");
+              if (preload == NULL)
+                return;
+              const char *self = SELF_PATH;
+              size_t self_len = strlen(self);
+              char *buf = malloc(strlen(preload) + 1);
+              if (buf == NULL)
+                return;
+              char *out = buf;
+              const char *p = preload;
+              while (*p != '\0') {
+                while (*p == ':' || *p == ' ' || *p == '\t')
+                  ++p;
+                if (*p == '\0')
+                  break;
+                const char *end = p;
+                while (*end != '\0' && *end != ':' && *end != ' ' && *end != '\t')
+                  ++end;
+                size_t len = (size_t)(end - p);
+                if (len != self_len || memcmp(p, self, self_len) != 0) {
+                  if (out != buf)
+                    *out++ = ':';
+                  memcpy(out, p, len);
+                  out += len;
+                }
+                p = end;
+              }
+              *out = '\0';
+              if (out == buf)
+                unsetenv("LD_PRELOAD");
+              else
+                setenv("LD_PRELOAD", buf, 1);
+              free(buf);
             }
             CSRC
           '';
-        in [
-          "--prefix"
-          "LD_PRELOAD"
-          ":"
-          "${allowPtrace}/lib/allow-ptrace.so"
-        ]);
+        in ''
+          for exe in "$out/bin/dolphin-emu" "$out/bin/dolphin-emu-nogui"; do
+            if [ -x "$exe" ]; then
+              wrapProgram "$exe" --prefix LD_PRELOAD : "${allowPtrace}/lib/allow-ptrace.so"
+            fi
+          done
+        '');
 
       passthru =
         (prevAttrs.passthru or {})
