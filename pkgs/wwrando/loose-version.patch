@@ -13,10 +13,10 @@
  
 +def string_to_version(string):
 +  string = string.removeprefix("v")
-+  if "-BETA" in string:
-+    string = string.split("-BETA")[0]
++  if "-" in string:
++    string = string.split("-", 1)[0]
 +  if "_" in string:
-+    string = string.split("_")[0]
++    string = string.split("_", 1)[0]
 +  return tuple(int(e) for e in string.split("."))
 +
  def check_for_updates():

@@ -6,7 +6,7 @@
   numpy,
   pillow,
 }:
-buildPythonPackage {
+buildPythonPackage (_: {
   pname = "gclib";
   version = "1.0.0-unstable-2025-04-04";
   pyproject = true;
@@ -37,5 +37,6 @@ buildPythonPackage {
     description = "Library for reading and writing GameCube file formats";
     homepage = "https://github.com/LagoLunatic/gclib";
     license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [sirius902];
   };
-}
+})

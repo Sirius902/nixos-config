@@ -5,7 +5,7 @@
   python313,
   copyDesktopItems,
   makeDesktopItem,
-  makeWrapper,
+  makeShellWrapper,
   qt6,
   nix-update-script,
 }:
@@ -37,10 +37,12 @@ stdenv.mkDerivation (finalAttrs: {
   requirementsHash = "5b05925483662c66d6bb034a69783dcd515aa90c1e042a1d688cdd276ec70673";
 
   prunePaths = toString [
+    ".coveragerc"
     ".github"
     ".gitattributes"
     ".gitignore"
     ".gitmodules"
+    ".vscode"
     "build.bat"
     "build.py"
     "profile.bat"
@@ -51,7 +53,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [
     copyDesktopItems
-    makeWrapper
+    makeShellWrapper
     qt6.wrapQtAppsHook
   ];
 
@@ -68,8 +70,8 @@ stdenv.mkDerivation (finalAttrs: {
   postPatch = ''
     actualHash=$(sha256sum requirements.txt | cut -d" " -f1)
     if [[ "$actualHash" != "$requirementsHash" ]]; then
-      echo "error: Python requirements changed upstream"
-      echo "review requirements.txt, then update pythonEnv and requirementsHash in package.nix"
+      echo "error: Python requirements changed upstream" >&2
+      echo "review requirements.txt, then update pythonEnv and requirementsHash in package.nix" >&2
       exit 1
     fi
 
@@ -94,11 +96,11 @@ stdenv.mkDerivation (finalAttrs: {
     ${finalAttrs.pythonEnv.interpreter} -m compileall -q -j $NIX_BUILD_CORES $out/share/${finalAttrs.pname}
 
     makeShellWrapper ${finalAttrs.pythonEnv.interpreter} $out/bin/${finalAttrs.pname} \
-      --add-flags "$out/share/${finalAttrs.pname}/wwrando.py" \
+      --add-flag "$out/share/${finalAttrs.pname}/wwrando.py" \
       --run 'datadir="''${XDG_DATA_HOME:-$HOME/.local/share}/${finalAttrs.pname}"' \
       --run 'mkdir -p "$datadir/models"' \
       --run 'ln -sf "${placeholder "out"}/share/${finalAttrs.pname}/README.md" "$datadir/README.md"' \
-      --run 'ln -sfn "${placeholder "out"}/share/${finalAttrs.pname}/models/"* "$datadir/models/"' \
+      --run 'shopt -s nullglob; for link in "$datadir/models/"*; do if [ -L "$link" ] && [ ! -e "$link" ]; then case "$(readlink "$link")" in /nix/store/*) rm -f "$link" ;; esac; fi; done; for f in "${placeholder "out"}/share/${finalAttrs.pname}/models/"*; do ln -sfn "$f" "$datadir/models/''${f##*/}"; done; shopt -u nullglob' \
       --run 'cd "$datadir"' \
       "''${qtWrapperArgs[@]}"
 

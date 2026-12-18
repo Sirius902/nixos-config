@@ -14,7 +14,11 @@ in
       owner = "tanjo3";
       repo = "wwrando";
       tag = "ap_${finalAttrs.version}";
-      hash = "sha256-yCH7u6V0ERD/5yroS0x4xGa54Ms0m/jtgwh8bYoGzAI=";
+      forceFetchGit = true;
+      postCheckout = ''
+        git -C "$out" rev-parse HEAD:gclib > "$out/.gclib-rev"
+      '';
+      hash = "sha256-G/BWl6TPSknfEPGcqFDkr+5lU5TBvpWgLjNsmTbJwwU=";
     };
 
     patches = [];
@@ -36,6 +40,13 @@ in
     postPatch =
       prevAttrs.postPatch
       + ''
+        actualGclibRev=$(cat .gclib-rev)
+        if [[ "$actualGclibRev" != "${gclib.src.rev}" ]]; then
+          echo "error: gclib submodule changed upstream (expected ${gclib.src.rev}, got $actualGclibRev)" >&2
+          echo "update python-modules/gclib/default.nix to match" >&2
+          exit 1
+        fi
+
         substituteInPlace options/base_options.py \
           --replace-fail \
           "from dataclasses import fields, MISSING, Field, _recursive_repr, _FIELDS, _FIELD, asdict" \
@@ -46,6 +57,7 @@ in
       prevAttrs.prunePaths
       + " "
       + toString [
+        ".gclib-rev"
         "docs"
         "gclib"
         "mkdocs-gh-pages.yml"
