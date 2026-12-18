@@ -21,6 +21,9 @@ in {
     programs.virt-manager.enable = true;
 
     # Guests' DHCP and DNS requests to libvirt on the bridge must pass the NixOS firewall.
-    networking.firewall.trustedInterfaces = ["virbr0"];
+    networking.firewall.interfaces.virbr0 = {
+      allowedTCPPorts = [53];
+      allowedUDPPorts = [53 67];
+    };
   };
 }
