@@ -87,7 +87,9 @@ deploy-netboot host=PI_HOST:
       done
       netboot-recovery status
     '
+    size=$(du -scbL -- "$tree"/bzImage "$tree"/initrd "$tree"/netboot.ipxe "$tree"/revision | tail -n1 | cut -f1)
     tar -chf - -C "$tree" bzImage initrd netboot.ipxe revision \
+      | nix {{ NIX_FLAGS }} develop --command pv -s "$size" \
       | ssh "$1" "bash -c '$remote_script' _ '$release'"
 
 build-deck *FLAGS:
