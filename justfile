@@ -10,6 +10,9 @@ NIX_FLAGS := '--extra-experimental-features "nix-command flakes"'
 # user either.
 DECK_HOST := env("DECK_HOST", "steamdeck")
 
+# SSH target for `deploy-netboot` (`host`, `user@host`, or an ~/.ssh/config alias).
+PI_HOST := env("PI_HOST", "raspberrypi")
+
 default:
     just --list
 
@@ -46,6 +49,46 @@ build-raspberrypi *FLAGS:
 
 build-iso *FLAGS:
     nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#nixosConfigurations.iso.config.system.build.isoImage" {{ FLAGS }}
+
+build-netboot *FLAGS:
+    nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#nixosConfigurations.netboot.config.system.build.netbootTree" {{ FLAGS }}
+
+[positional-arguments]
+deploy-netboot host=PI_HOST:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tree=$(nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#nixosConfigurations.netboot.config.system.build.netbootTree")
+    release="release-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    remote_script='
+      set -euo pipefail
+      release=$1
+      state_dir=/var/lib/netboot
+      dest="$state_dir/$release"
+      done=0
+      cleanup() {
+        if [ "$done" -eq 0 ] && [ -e "$dest" ]; then
+          chmod -R u+w -- "$dest" 2>/dev/null || true
+          rm -rf -- "$dest"
+        fi
+      }
+      trap cleanup EXIT
+      mkdir -p -- "$dest"
+      chmod 0755 -- "$dest"
+      tar --no-same-permissions -xf - -C "$dest"
+      chmod 0644 -- "$dest"/*
+      ln -sfn -- "$release" "$state_dir/.image.tmp"
+      mv -Tf -- "$state_dir/.image.tmp" "$state_dir/image"
+      done=1
+      for d in "$state_dir"/release-*; do
+        if [ "$d" != "$dest" ] && [ -e "$d" ]; then
+          chmod -R u+w -- "$d" 2>/dev/null || true
+          rm -rf -- "$d"
+        fi
+      done
+      netboot-recovery status
+    '
+    tar -chf - -C "$tree" bzImage initrd netboot.ipxe revision \
+      | ssh "$1" "bash -c '$remote_script' _ '$release'"
 
 build-deck *FLAGS:
     nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#homeConfigurations.deck.activationPackage" {{ FLAGS }}

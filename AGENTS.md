@@ -17,5 +17,7 @@ changing anything it covers.
   built, pushed and activated, and what its launchers set and unset.
 - `docs/microvms.md` — a runbook: adding, migrating, running and removing
   hee-ho's servers, each in a microVM; every preflight failure points here.
+- `docs/netboot.md` — a runbook: staging the recovery image, toggling
+  raspberrypi's ProxyDHCP/TFTP/HTTP netboot server, and rescuing hee-ho.
 - `docs/windows.md` — a runbook: exporting the Helix and Zellij configs for
   Windows, and where each file goes there.
