@@ -4,12 +4,12 @@
   stdenv,
 }: finalAttrs: prevAttrs: {
   pname = "shipwright-stable";
-  version = "9.3.2";
+  version = "9.3.3";
 
   src = prevAttrs.src.override {
     rev = null;
     tag = finalAttrs.version;
-    hash = "sha256-X974EEhlgzsyLO5yazF/w2v8UX+JdCZZktLdGdHPqK4=";
+    hash = "sha256-FN8wk4cnP2HGx0w0W3Oga8r8KXpmVXpechWY30HBpfY=";
     postCheckout = ''
       git -C "$out" rev-parse --short=7 HEAD > "$out/GIT_COMMIT_HASH"
     '';
