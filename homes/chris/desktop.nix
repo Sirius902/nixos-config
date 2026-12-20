@@ -40,6 +40,43 @@ in {
       gtk2.enable = false;
     };
 
+    i18n.inputMethod = {
+      enable = true;
+      type = "fcitx5";
+      fcitx5 = {
+        addons = [pkgs.fcitx5-mozc];
+        waylandFrontend = true;
+        # systemd-xdg-autostart-generator already launches org.fcitx.Fcitx5.desktop.
+        systemd.enable = false;
+        settings = {
+          globalOptions = {
+            Hotkey = {
+              # Default Control+Alt+P collides with Zellij's Pane mode; the
+              # single-group setup doesn't use group cycling.
+              TogglePreedit = "";
+              EnumerateGroupForwardKeys = "";
+              EnumerateGroupBackwardKeys = "";
+            };
+            "Hotkey/TriggerKeys" = {
+              "0" = "Super+space";
+              "1" = "Zenkaku_Hankaku";
+              "2" = "Hangul";
+            };
+          };
+          inputMethod = {
+            GroupOrder."0" = "Default";
+            "Groups/0" = {
+              Name = "Default";
+              "Default Layout" = "us";
+              DefaultIM = "mozc";
+            };
+            "Groups/0/Items/0".Name = "keyboard-us";
+            "Groups/0/Items/1".Name = "mozc";
+          };
+        };
+      };
+    };
+
     programs.zsh = {
       shellAliases.open = "xdg-open 2>/dev/null";
       initContent = ''

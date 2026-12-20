@@ -49,15 +49,6 @@ in {
       config.home-manager.users;
     services.avahi.enable = lib.mkDefault true;
 
-    i18n.inputMethod = {
-      enable = true;
-      type = "fcitx5";
-      fcitx5 = {
-        addons = [pkgs.fcitx5-mozc];
-        waylandFrontend = true;
-      };
-    };
-
     qt.enable = true;
 
     services.printing.enable = true;
