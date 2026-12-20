@@ -49,8 +49,15 @@ setup_buf() {
   _hx_mode=normal
   _hx_insert_mc=0
   _hx_ins_pos=()
+  _hx_ins_kind=point
+  _hx_ins_span=()
+  _hx_ins_anc=()
+  _hx_ins_orig_left=''
+  _hx_ins_orig_right=''
   _hx_yank=()
+  _hx_last_regex=''
   POSTDISPLAY=''
+  _hx_undo_clear
   _hx_reset_single $pos
 }
 
@@ -343,6 +350,7 @@ assert_eq "mc backspace deletes at all cursors" "X bar X" "$BUFFER"
 _hx_exit_insert
 assert_eq "mc exit insert preserves 2 cursors" "2" "$#_hx_anc"
 assert_eq "mc exit insert disables insert_mc" "0" "$_hx_insert_mc"
+sels_str; assert_eq "mc c exit stays at insertion points (no p--)" "1:2,7:8@1" "$REPLY"
 
 # Highlight layering & native ZLE fallback when ZSH_HELIX_STYLE_* unset
 unset ZSH_HELIX_STYLE_SELECTION ZSH_HELIX_STYLE_PRIMARY_SELECTION ZSH_HELIX_STYLE_SECONDARY_CURSOR
@@ -405,10 +413,11 @@ joined_hl="${(j:|:)region_highlight}"
 [[ $joined_hl == *"P0 1 bg=#2d4f67 memo=zsh-helix"* && $joined_hl == *"P4 5 fg=#223249,bg=#7aa89f memo=zsh-helix"* ]] \
   && (( _t_pass += 1 )) \
   || { (( _t_fail += 1 )); print -ru2 -- "FAIL [minibuffer live preview highlights all g]: $joined_hl"; }
-# Invalid partial regex during typing does not error
+# Invalid partial regex during typing does not error or add match highlights
 BUFFER="[a-z"
+region_highlight=()
 _hx_zle_line_pre_redraw
-(( _t_pass += 1 ))
+assert_eq "invalid partial regex emits only prompt highlight" "P6 14 bold memo=zsh-helix" "${(j:|:)region_highlight}"
 ZLE_RECURSIVE=0
 _hx_mb_mode=''
 
@@ -526,6 +535,906 @@ _hx_gw_apply_jump 6 10 1
 sels_str; assert_eq "gw mc select extends primary and collapses" "0:10@1" "$REPLY"
 
 assert_eq "hx-goto binds w to hx-goto-word" '"w" hx-goto-word' "$(bindkey -M hx-goto 'w')"
+
+# Undo / redo selection restoration (reported chickennugget/zellij BykeRu bug & chains/branches)
+setup_buf $'chickennugget\nzellij' 20
+_hx_motion_word_prev_start 1 0
+_hx_yank_selections 0 0
+_hx_motion_vertical -1 0 0
+_hx_motion_word_next_end 0 0
+sels_str; assert_eq "Byke selects chickennugget" "0:13@1" "$REPLY"
+_hx_paste_selections replace 0
+assert_eq "BykeR replaces chickennugget with zellij" $'zellij\nzellij' "$BUFFER"
+sels_str; assert_eq "BykeR selects zellij" "0:6@1" "$REPLY"
+_hx_undo
+assert_eq "BykeRu restores chickennugget buffer" $'chickennugget\nzellij' "$BUFFER"
+sels_str; assert_eq "BykeRu restores full chickennugget selection" "0:13@1" "$REPLY"
+assert_eq "BykeRu restores CURSOR on t" "12" "$CURSOR"
+_hx_redo
+assert_eq "BykeRuU redoes zellij buffer" $'zellij\nzellij' "$BUFFER"
+sels_str; assert_eq "BykeRuU restores zellij selection" "0:6@1" "$REPLY"
+
+# Reverse: short text replaced with longer text, then undo/redo
+setup_buf $'zellij\nchickennugget' 20
+_hx_motion_word_prev_start 1 0
+_hx_yank_selections 0 0
+_hx_motion_vertical -1 0 0
+_hx_motion_word_next_end 0 0
+_hx_paste_selections replace 0
+sels_str; assert_eq "short->long R selects full longer text" "0:13@1" "$REPLY"
+_hx_undo
+assert_eq "short->long Ru restores zellij buffer" $'zellij\nchickennugget' "$BUFFER"
+sels_str; assert_eq "short->long Ru restores zellij selection" "0:6@1" "$REPLY"
+_hx_redo
+sels_str; assert_eq "short->long RuU restores full chickennugget selection" "0:13@1" "$REPLY"
+
+# Chained & branched undo/redo, counted 2u/2U, no-op i+Esc preserving redo, custom IFS=''
+setup_buf "hello world" 0
+_hx_select_textobject inner w
+_hx_yank_selections 0 0
+_hx_delete_selections 1 0
+assert_eq "chain edit1 buf" " world" "$BUFFER"
+_hx_paste_selections after 0
+assert_eq "chain edit2 buf" " helloworld" "$BUFFER"
+# No-op insert session must not wipe redo after undo
+_hx_undo
+assert_eq "chain u1 buf" " world" "$BUFFER"
+_hx_insert_before
+_hx_exit_insert
+_hx_redo
+assert_eq "noop i+Esc preserved redo" " helloworld" "$BUFFER"
+_hx_count=2; _hx_undo
+assert_eq "2u restores initial buffer" "hello world" "$BUFFER"
+sels_str; assert_eq "2u restores initial word selection" "0:5@1" "$REPLY"
+_hx_undo
+assert_eq "u at bottom is safe noop" "hello world" "$BUFFER"
+_hx_count=2; _hx_redo
+assert_eq "2U redoes both edits" " helloworld" "$BUFFER"
+_hx_redo
+assert_eq "U at top is safe noop" " helloworld" "$BUFFER"
+# Branching clears redo
+_hx_undo
+_hx_anc=(0); _hx_hed=(6); _hx_normalize
+_hx_delete_selections 1 0
+assert_eq "branch edit3 empties buffer" "" "$BUFFER"
+_hx_redo
+assert_eq "branch edit3 cleared old redo" "" "$BUFFER"
+_hx_undo
+assert_eq "undo back from empty buffer works" " world" "$BUFFER"
+
+# Multi-cursor atomic undo/redo under empty IFS
+setup_buf "foo bar foo" 0
+_hx_motion_select_all
+_hx_select_regex_apply "foo"
+() {
+  local IFS=''
+  _hx_delete_selections 1 1
+  KEYS="X"; _hx_mc_self_insert
+  _hx_exit_insert
+  assert_eq "IFS='' mc edit buf" "X bar X" "$BUFFER"
+  _hx_undo
+  assert_eq "IFS='' mc undo buf" "foo bar foo" "$BUFFER"
+  sels_str; assert_eq "IFS='' mc undo restores both foos" "0:3,8:11@1" "$REPLY"
+  _hx_redo
+  assert_eq "IFS='' mc redo buf" "X bar X" "$BUFFER"
+  sels_str; assert_eq "IFS='' mc redo restores both cursors" "1:2,7:8@1" "$REPLY"
+}
+
+# Autosuggestion accept undo (l, gl, A)
+setup_buf "git status" 9
+POSTDISPLAY=" --short"
+_hx_motion_right 0
+assert_eq "l autosuggest buf" "git status --short" "$BUFFER"
+_hx_undo
+assert_eq "l autosuggest undo" "git status" "$BUFFER"
+
+setup_buf "git status" 9
+POSTDISPLAY=" --branch"
+_hx_append_line_end
+BUFFER+=" -v"; CURSOR=$#BUFFER
+_hx_exit_insert
+assert_eq "A autosuggest+type buf" "git status --branch -v" "$BUFFER"
+_hx_undo
+assert_eq "A autosuggest+type atomic undo" "git status" "$BUFFER"
+
+# Strict Helix Insert-mode exit: i, a, I, A, o, O, c, arrows, Delete, BS past anchor, virtual EOL
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_insert_before
+BUFFER="echo XYhello world"; CURSOR=7
+_hx_exit_insert
+sels_str; assert_eq "i on fwd hello + XY + Esc keeps backward hello" "12:7@1" "$REPLY"
+assert_eq "i + XY + Esc cursor on h" "7" "$CURSOR"
+
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_flip_selections
+_hx_insert_before
+BUFFER="echo XYhello world"; CURSOR=7
+_hx_exit_insert
+sels_str; assert_eq "i on bwd hello + XY + Esc keeps backward hello" "12:7@1" "$REPLY"
+
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_insert_before
+BUFFER="echohello world"; CURSOR=4
+_hx_exit_insert
+sels_str; assert_eq "i + BS + Esc keeps hello" "9:4@1" "$REPLY"
+
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_insert_before
+BUFFER="echo XYhello world"; CURSOR=6
+_hx_exit_insert
+sels_str; assert_eq "i + XY + Left + Esc collapses to Y" "6:7@1" "$REPLY"
+
+# Live pre-redraw tracking: i + Right + Left collapses; i + Delete shrinks; a + BS past anchor collapses
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_insert_before
+CURSOR=6; _hx_zle_line_pre_redraw
+CURSOR=5; _hx_zle_line_pre_redraw
+_hx_exit_insert
+sels_str; assert_eq "i + Right + Left + Esc collapses to h" "5:6@1" "$REPLY"
+
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_insert_before
+BUFFER="echo ello world"; CURSOR=5; _hx_zle_line_pre_redraw
+_hx_exit_insert
+sels_str; assert_eq "i + Delete + Esc shrinks to ello" "9:5@1" "$REPLY"
+
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_append_after
+BUFFER="echo helloXY world"; CURSOR=12; _hx_zle_line_pre_redraw
+_hx_exit_insert
+sels_str; assert_eq "a + XY + Esc selects helloXY" "5:12@1" "$REPLY"
+assert_eq "a + XY + Esc cursor on Y" "11" "$CURSOR"
+
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_append_after
+BUFFER="echo hell world"; CURSOR=9; _hx_zle_line_pre_redraw
+_hx_exit_insert
+sels_str; assert_eq "a + BS + Esc selects hell" "5:9@1" "$REPLY"
+
+setup_buf "ab cd" 3
+_hx_select_textobject inner w
+_hx_append_after
+BUFFER="ab c"; CURSOR=4; _hx_zle_line_pre_redraw
+BUFFER="ab "; CURSOR=3; _hx_zle_line_pre_redraw
+BUFFER="ab"; CURSOR=2; _hx_zle_line_pre_redraw
+BUFFER="ab xy"; CURSOR=5; _hx_zle_line_pre_redraw
+_hx_exit_insert
+sels_str; assert_eq "a + BS past anchor + type + Esc stays at virtual EOL" "5:6@1" "$REPLY"
+
+setup_buf "hello" 5
+_hx_append_after
+BUFFER="helloXY"; CURSOR=7; _hx_zle_line_pre_redraw
+_hx_exit_insert
+sels_str; assert_eq "a at virtual EOL + XY + Esc stays at virtual EOL" "7:8@1" "$REPLY"
+
+setup_buf "" 0
+_hx_append_after
+BUFFER="hi"; CURSOR=2; _hx_zle_line_pre_redraw
+_hx_exit_insert
+sels_str; assert_eq "a on empty buffer + hi + Esc stays at virtual EOL" "2:3@1" "$REPLY"
+
+# Multi-cursor i, a, adjacent a, non-editing cursor shift, colliding cursors, ^W/^U/^K/Tab/arrows
+setup_buf "foo bar foo" 0
+_hx_motion_select_all
+_hx_select_regex_apply "foo"
+_hx_insert_before
+KEYS="X"; _hx_mc_self_insert
+KEYS="Y"; _hx_mc_self_insert
+_hx_exit_insert
+assert_eq "mc i + XY buf" "XYfoo bar XYfoo" "$BUFFER"
+sels_str; assert_eq "mc i + XY + Esc keeps backward foos" "5:2,15:12@1" "$REPLY"
+
+setup_buf "foo bar foo" 0
+_hx_motion_select_all
+_hx_select_regex_apply "foo"
+_hx_append_after
+KEYS="X"; _hx_mc_self_insert
+KEYS="Y"; _hx_mc_self_insert
+_hx_exit_insert
+assert_eq "mc a + XY buf" "fooXY bar fooXY" "$BUFFER"
+sels_str; assert_eq "mc a + XY + Esc selects fooXYs" "0:5,10:15@1" "$REPLY"
+
+setup_buf "foobar" 0
+_hx_anc=(0 3); _hx_hed=(3 6); _hx_pri=1; _hx_normalize
+_hx_append_after
+KEYS="X"; _hx_mc_self_insert
+_hx_exit_insert
+assert_eq "mc adjacent a + X buf" "fooXbarX" "$BUFFER"
+sels_str; assert_eq "mc adjacent a + X + Esc keeps disjoint spans" "0:4,4:8@1" "$REPLY"
+
+# Non-editing cursor shift on mc Delete (cursor 2 at EOL shifts left when cursor 1 deletes)
+setup_buf "abcde" 0
+_hx_anc=(1 5); _hx_hed=(2 6); _hx_pri=2; _hx_normalize
+_hx_insert_before
+_hx_mc_delete_char
+assert_eq "mc Delete with non-editing EOL cursor buf" "acde" "$BUFFER"
+assert_eq "mc Delete shifts non-editing EOL cursor" "1 4" "${_hx_ins_pos[*]}"
+_hx_exit_insert
+
+# Colliding cursors merge cleanly on mc Backspace and ^A
+setup_buf "abcd" 0
+_hx_anc=(2 3); _hx_hed=(3 4); _hx_pri=1; _hx_normalize
+_hx_insert_before
+_hx_mc_backward_delete
+assert_eq "mc colliding BS deletes disjointly" "ad" "$BUFFER"
+assert_eq "mc colliding BS merges cursors" "1" "$#_hx_ins_pos"
+_hx_exit_insert
+
+# Disjoint mc ^W, ^U, ^K, Tab, and navigation widgets
+setup_buf $'foo bar\nbaz qux' 0
+_hx_anc=(7 15); _hx_hed=(8 16); _hx_pri=1; _hx_normalize
+_hx_insert_before
+_hx_mc_move_left
+assert_eq "mc Left moves both cursors" "6 14" "${_hx_ins_pos[*]}"
+_hx_mc_move_right
+assert_eq "mc Right moves both cursors" "7 15" "${_hx_ins_pos[*]}"
+_hx_mc_move_word_left
+assert_eq "mc word-left moves to word starts" "4 12" "${_hx_ins_pos[*]}"
+_hx_mc_move_word_right
+assert_eq "mc word-right moves to word ends" "7 15" "${_hx_ins_pos[*]}"
+_hx_mc_line_start
+assert_eq "mc Home moves to line starts" "0 8" "${_hx_ins_pos[*]}"
+_hx_mc_line_end
+assert_eq "mc End moves to line ends" "7 15" "${_hx_ins_pos[*]}"
+_hx_mc_backward_kill_word
+assert_eq "mc ^W kills word at both cursors" $'foo \nbaz ' "$BUFFER"
+_hx_mc_kill_to_bol
+assert_eq "mc ^U kills to bol at both cursors" $'\n' "$BUFFER"
+_hx_mc_insert_tab
+assert_eq "mc Tab inserts at both cursors" $'\t\n\t' "$BUFFER"
+_hx_exit_insert
+
+# mc Up / Down vertical navigation stays in insert-mc and preserves columns
+setup_buf $'abcdef\nxy\n123456' 0
+_hx_anc=(4 14); _hx_hed=(5 15); _hx_pri=2; _hx_normalize
+_hx_insert_before
+_hx_mc_move_up
+assert_eq "mc Up moves cursor 2 to clamped line 2 end" "4 9" "${_hx_ins_pos[*]}"
+_hx_mc_move_down
+assert_eq "mc Down moves both down a line" "9 12" "${_hx_ins_pos[*]}"
+_hx_exit_insert
+
+# C2: mc i (before) shrinks span when following cursor deletes into it, and on own Delete/^K
+setup_buf "foo bar" 0
+_hx_anc=(0 4); _hx_hed=(3 7); _hx_pri=1; _hx_normalize
+_hx_insert_before
+_hx_mc_backward_delete
+_hx_mc_backward_delete
+_hx_exit_insert
+assert_eq "mc i sibling BS buf" "fobar" "$BUFFER"
+sels_str; assert_eq "mc i sibling BS shrinks span 1 without merging" "2:0,5:2@1" "$REPLY"
+
+setup_buf "foo bar" 0
+_hx_anc=(0 4); _hx_hed=(3 7); _hx_pri=1; _hx_normalize
+_hx_insert_before
+_hx_mc_delete_char
+_hx_exit_insert
+assert_eq "mc i own Delete buf" "oo ar" "$BUFFER"
+sels_str; assert_eq "mc i own Delete shrinks both spans" "2:0,5:3@1" "$REPLY"
+
+setup_buf $'foo bar\nbaz qux' 0
+_hx_anc=(0 8); _hx_hed=(3 11); _hx_pri=1; _hx_normalize
+_hx_insert_before
+_hx_mc_kill_to_eol
+_hx_exit_insert
+assert_eq "mc i ^K buf" $'\n' "$BUFFER"
+sels_str; assert_eq "mc i ^K collapses spans cleanly" "0:1,1:2@1" "$REPLY"
+
+setup_buf "aa bb cc" 0
+_hx_anc=(3 6); _hx_hed=(4 7); _hx_pri=1; _hx_normalize
+_hx_insert_before
+_hx_mc_kill_to_bol
+assert_eq "mc ^U on same line stays disjoint" "cc" "$BUFFER"
+_hx_exit_insert
+
+setup_buf "hello world" 0
+_hx_anc=(0 6); _hx_hed=(1 7); _hx_pri=1; _hx_normalize
+_hx_insert_before
+_hx_mc_kill_to_eol
+assert_eq "mc ^K on same line stays disjoint" "" "$BUFFER"
+_hx_exit_insert
+
+# Word motions across newlines (w, W, e, E, b, B)
+setup_buf $'foo\nbar' 0
+_hx_motion_word_next_start 0 0
+_hx_motion_word_next_start 0 0
+sels_str; assert_eq "w x2 across newline selects bar" "4:7@1" "$REPLY"
+
+setup_buf $'foo\n\nbar' 0
+_hx_motion_word_next_start 0 0
+_hx_motion_word_next_start 0 0
+sels_str; assert_eq "w x2 across blank line selects bar" "5:8@1" "$REPLY"
+
+setup_buf $'foo\n  bar' 0
+_hx_motion_word_next_start 0 0
+_hx_motion_word_next_start 0 0
+sels_str; assert_eq "w x2 across indented newline selects spaces" "4:6@1" "$REPLY"
+
+setup_buf $'foo\nbar' 3
+_hx_motion_word_next_start 0 0
+sels_str; assert_eq "w starting ON newline selects bar" "4:7@1" "$REPLY"
+
+setup_buf $'foo\n' 0
+_hx_mode=select
+_hx_motion_word_next_start 0 1
+_hx_motion_word_next_start 0 1
+sels_str; assert_eq "w at trailing newline in Select extends to virtual EOL" "0:5@1" "$REPLY"
+
+setup_buf $'foo\n\nbar' 0
+_hx_motion_word_next_end 0 0
+_hx_motion_word_next_end 0 0
+sels_str; assert_eq "e x2 across blank line selects bar" "5:8@1" "$REPLY"
+
+setup_buf $'foo\n  bar' 0
+_hx_motion_word_next_end 0 0
+_hx_motion_word_next_end 0 0
+sels_str; assert_eq "e x2 across indented newline selects '  bar'" "4:9@1" "$REPLY"
+
+setup_buf $'foo\nbar' 4
+_hx_motion_word_prev_start 0 0
+sels_str; assert_eq "b across newline selects foo" "3:0@1" "$REPLY"
+
+setup_buf $'foo\n\nbar' 5
+_hx_motion_word_prev_start 0 0
+sels_str; assert_eq "b across blank line selects foo" "3:0@1" "$REPLY"
+
+setup_buf $'foo \nbar' 5
+_hx_motion_word_prev_start 0 0
+sels_str; assert_eq "b across trailing-space newline selects 'foo '" "4:0@1" "$REPLY"
+
+setup_buf $'foo\n  bar' 6
+_hx_motion_word_prev_start 0 0
+sels_str; assert_eq "b across indented newline selects spaces" "6:4@1" "$REPLY"
+
+setup_buf $'foo\nbar' 3
+_hx_motion_word_prev_start 0 0
+sels_str; assert_eq "b starting ON newline selects foo" "3:0@1" "$REPLY"
+
+# Backward orientation on R and Alt-) / Alt-(, J span shrinking, Alt-J, case orientation
+setup_buf "ab longerword" 0
+_hx_yank=("longerword")
+_hx_anc=(2); _hx_hed=(0); _hx_pri=1; _hx_normalize
+_hx_paste_selections replace 0
+sels_str; assert_eq "backward sel + R preserves backward orientation" "10:0@1" "$REPLY"
+
+setup_buf "ab longerword" 0
+_hx_anc=(2 13); _hx_hed=(0 3); _hx_pri=1; _hx_normalize
+_hx_rotate_contents 1
+sels_str; assert_eq "backward sels + Alt-) preserves backward orientation" "10:0,13:11@1" "$REPLY"
+
+setup_buf $'foo\n   bar\nbaz' 0
+_hx_motion_extend_line
+_hx_motion_extend_line
+_hx_join_lines 0
+assert_eq "J joins lines 1-2 only" $'foo bar\nbaz' "$BUFFER"
+sels_str; assert_eq "J shrinks selection without bleeding onto baz" "0:8@1" "$REPLY"
+
+setup_buf $'foo\n   bar' 0
+_hx_motion_select_all
+_hx_join_lines 1
+assert_eq "Alt-J joins with space" "foo bar" "$BUFFER"
+sels_str; assert_eq "Alt-J selects inserted space" "3:4@1" "$REPLY"
+
+setup_buf "abcde" 0
+_hx_anc=(4); _hx_hed=(1); _hx_pri=1; _hx_normalize
+_hx_transform_case upper
+assert_eq "backward upper buf" "aBCDe" "$BUFFER"
+sels_str; assert_eq "backward upper preserves orientation" "4:1@1" "$REPLY"
+
+# Linewise p / P mid-line, last line, empty buffer, and inline R
+setup_buf $'first\nsecond\nthird' 0
+_hx_motion_extend_line
+_hx_yank_selections 0 0
+_hx_reset_single 8
+_hx_paste_selections after 0
+assert_eq "linewise p from middle of line 2 pastes below line 2" $'first\nsecond\nfirst\nthird' "$BUFFER"
+sels_str; assert_eq "linewise p selects pasted line" "13:19@1" "$REPLY"
+
+setup_buf $'first\nsecond\nthird' 0
+_hx_motion_extend_line
+_hx_yank_selections 0 0
+_hx_reset_single 8
+_hx_paste_selections before 0
+assert_eq "linewise P from middle of line 2 pastes above line 2" $'first\nfirst\nsecond\nthird' "$BUFFER"
+sels_str; assert_eq "linewise P selects pasted line" "6:12@1" "$REPLY"
+
+setup_buf $'first\nsecond' 0
+_hx_motion_extend_line
+_hx_yank_selections 0 0
+_hx_reset_single 8
+_hx_paste_selections after 0
+assert_eq "linewise p on last line (no trailing nl) appends new line" $'first\nsecond\nfirst' "$BUFFER"
+sels_str; assert_eq "linewise p on last line selects new line incl virtual EOL" "13:19@1" "$REPLY"
+
+setup_buf "" 0
+_hx_yank=($'hello\n')
+_hx_paste_selections after 0
+assert_eq "linewise p on empty buffer avoids leading blank line" "hello" "$BUFFER"
+sels_str; assert_eq "linewise p on empty buffer selects line" "0:6@1" "$REPLY"
+
+setup_buf $'first\nsecond' 0
+_hx_motion_extend_line
+_hx_yank_selections 0 0
+_hx_reset_single 6
+_hx_select_textobject inner w
+_hx_paste_selections replace 0
+assert_eq "R with linewise yank replaces inline" $'first\nfirst\n' "$BUFFER"
+
+# > skips blank lines, < clamps cursor inside leading spaces, d at virtual EOL, o/O auto-indent
+setup_buf $'a\n\nb' 0
+_hx_motion_select_all
+_hx_indent_lines indent
+assert_eq "> skips empty line" $'  a\n\n  b' "$BUFFER"
+
+setup_buf $'line1\n  abc' 7
+_hx_indent_lines unindent
+assert_eq "< unindents line 2" $'line1\nabc' "$BUFFER"
+sels_str; assert_eq "< clamps cursor to line_start (not prev nl)" "6:7@1" "$REPLY"
+
+setup_buf "foo" 3
+_hx_yank=("keepme")
+_hx_mode=select
+_hx_delete_selections 1 0
+assert_eq "d at virtual EOL preserves buffer" "foo" "$BUFFER"
+assert_eq "d at virtual EOL preserves yank" "keepme" "${_hx_yank[1]}"
+assert_eq "d at virtual EOL exits Select mode" "normal" "$_hx_mode"
+
+setup_buf $'  line1\n    line2' 2
+_hx_anc=(2 12); _hx_hed=(3 13); _hx_pri=2; _hx_normalize
+_hx_open_line below
+assert_eq "o auto-indents each line independently" $'  line1\n  \n    line2\n    ' "$BUFFER"
+assert_eq "o positions mc cursors after indents" "10 25" "${_hx_ins_pos[*]}"
+assert_eq "o preserves primary index" "2" "$_hx_pri"
+_hx_exit_insert
+
+setup_buf $'  line1\n    line2' 2
+_hx_anc=(2 4 12); _hx_hed=(3 5 13); _hx_pri=2; _hx_normalize
+_hx_open_line above
+assert_eq "O auto-indents each line independently" $'  \n  line1\n    \n    line2' "$BUFFER"
+assert_eq "O positions mc cursors after indents" "2 15" "${_hx_ins_pos[*]}"
+assert_eq "O dedups _hx_pri accurately" "1" "$_hx_pri"
+_hx_exit_insert
+
+# Alt-s preserves blank lines, Alt-- merges selections
+setup_buf $'a\n\nb' 0
+_hx_motion_select_all
+_hx_split_on_newlines
+sels_str; assert_eq "Alt-s keeps blank line as 1-char sel" "0:1,2:3,3:4@1" "$REPLY"
+
+setup_buf "foo bar baz" 0
+_hx_anc=(0 11); _hx_hed=(3 8); _hx_pri=2; _hx_normalize
+_hx_merge_selections
+sels_str; assert_eq "Alt-- merges preserving primary backward orientation" "11:0@1" "$REPLY"
+
+# s/S smart-case, K / Alt-K filtering, 0-width EOL preservation, backward preview
+setup_buf "FOO bar foo" 0
+_hx_motion_select_all
+_hx_select_regex_apply "foo"
+sels_str; assert_eq "s lowercase smart-case matches FOO and foo" "0:3,8:11@1" "$REPLY"
+
+setup_buf "FOO bar foo" 0
+_hx_motion_select_all
+_hx_select_regex_apply "FOO"
+sels_str; assert_eq "s uppercase smart-case matches only FOO" "0:3@1" "$REPLY"
+
+setup_buf $'foo\nbar\nbaz' 0
+_hx_motion_select_all
+_hx_split_on_newlines
+_hx_flip_selections
+_hx_pri=2
+_hx_filter_regex_apply keep "ba"
+sels_str; assert_eq "K keeps backward matching selections and preserves primary" "7:4,11:8@1" "$REPLY"
+
+# Minibuffer preview for K with backward selections and non-1 primary
+setup_buf $'foo\nbar\nbaz' 0
+_hx_motion_select_all
+_hx_split_on_newlines
+_hx_flip_selections
+_hx_pri=3
+_hx_mb_mode=keep
+_hx_mb_orig_buf=$BUFFER
+_hx_mb_p_off=0
+_hx_mb_prompt_start=12
+_hx_mb_prompt_end=18
+_hx_mb_base_hl=()
+ZLE_RECURSIVE=1
+BUFFER="ba"
+region_highlight=()
+_hx_zle_line_pre_redraw
+joined_hl="${(j:|:)region_highlight}"
+[[ $joined_hl == *"P8 11 bg=#2d4f67 memo=zsh-helix"* && $joined_hl == *"P4 5 fg=#223249,bg=#7aa89f memo=zsh-helix"* ]] \
+  && (( _t_pass += 1 )) \
+  || { (( _t_fail += 1 )); print -ru2 -- "FAIL [K backward minibuffer preview]: $joined_hl"; }
+ZLE_RECURSIVE=0
+_hx_mb_mode=''
+
+setup_buf $'foo\nbar' 0
+_hx_anc=(0 4 7); _hx_hed=(3 7 8); _hx_pri=1; _hx_normalize
+_hx_filter_regex_apply remove "foo"
+sels_str; assert_eq "Alt-K removes foo and preserves virtual EOL sel" "4:7,7:8@1" "$REPLY"
+
+if _hx_filter_regex_apply keep "zzz"; then
+  (( _t_fail += 1 )); print -ru2 -- "FAIL [K 0-match should return 1]"
+else
+  (( _t_pass += 1 ))
+fi
+sels_str; assert_eq "K 0-match leaves selections intact" "4:7,7:8@1" "$REPLY"
+
+# G, _, Alt-x
+setup_buf $'line1\nline2\nline3' 0
+_hx_goto_line 0
+assert_eq "bare G is noop" "0" "$CURSOR"
+_hx_count=2; _hx_goto_line 0
+assert_eq "2G jumps to line 2" "6" "$CURSOR"
+
+setup_buf "  foo  " 0
+_hx_anc=(7); _hx_hed=(0); _hx_pri=1; _hx_normalize
+_hx_trim_selections
+sels_str; assert_eq "_ trims whitespace preserving backward orientation" "5:2@1" "$REPLY"
+
+setup_buf $'first\nsecond\nthird' 0
+_hx_anc=(2); _hx_hed=(15); _hx_pri=1; _hx_normalize
+_hx_motion_shrink_to_line_bounds
+sels_str; assert_eq "Alt-x shrinks partial leading/trailing lines" "6:13@1" "$REPLY"
+
+setup_buf $'aaa\nbbb\ncccc' 0
+_hx_anc=(1); _hx_hed=(12); _hx_pri=1; _hx_normalize
+_hx_motion_shrink_to_line_bounds
+sels_str; assert_eq "Alt-x keeps full last line without trailing nl" "4:12@1" "$REPLY"
+
+setup_buf $'aaa\nbbbb' 0
+_hx_anc=(1); _hx_hed=(6); _hx_pri=1; _hx_normalize
+_hx_motion_shrink_to_line_bounds
+sels_str; assert_eq "Alt-x collapses 2 partial adjacent lines" "4:5@1" "$REPLY"
+
+setup_buf "hello" 0
+_hx_anc=(1); _hx_hed=(3); _hx_pri=1; _hx_normalize
+_hx_motion_shrink_to_line_bounds
+sels_str; assert_eq "Alt-x on 1 partial line is noop" "1:3@1" "$REPLY"
+
+# mim/mam/mdm/mrm (brackets only), mip/map, arbitrary delimiter mi/
+setup_buf 'fn("hello")' 5
+_hx_select_textobject inner m
+sels_str; assert_eq "mim matches brackets only (skips quotes)" "3:10@1" "$REPLY"
+_hx_select_textobject around m
+sels_str; assert_eq "mam matches around closest brackets" "2:11@1" "$REPLY"
+
+# E5: mim/mam/mdm/mrm on nested brackets match strictly enclosing outer pair
+setup_buf "((abc))" 1
+_hx_select_textobject inner m
+sels_str; assert_eq "mim on inner ( selects enclosing outer inner" "1:6@1" "$REPLY"
+setup_buf "((abc))" 1
+_hx_select_textobject around m
+sels_str; assert_eq "mam on inner ( selects outer pair" "0:7@1" "$REPLY"
+setup_buf "((abc))" 1
+_hx_surround_replace m '{'
+assert_eq "mrm{ on inner ( replaces outer parens" '{(abc)}' "$BUFFER"
+setup_buf "((abc))" 0
+_hx_select_textobject inner m
+sels_str; assert_eq "mim on outer ( is noop" "0:1@1" "$REPLY"
+setup_buf "([abc])" 1
+_hx_select_textobject inner m
+sels_str; assert_eq "mim on [ inside () selects [abc]" "1:6@1" "$REPLY"
+
+setup_buf '"hello"' 3
+_hx_select_textobject inner m
+sels_str; assert_eq "mim on quotes alone is noop" "3:4@1" "$REPLY"
+
+setup_buf "(can't) 'foo'" 5
+_hx_select_textobject inner m
+sels_str; assert_eq "mim ignores apostrophe false positive" "1:6@1" "$REPLY"
+
+setup_buf 'fn([hi])' 4
+_hx_surround_replace m '{'
+assert_eq "mrm{ replaces innermost [] with {}" 'fn({hi})' "$BUFFER"
+_hx_surround_delete m
+assert_eq "mdm deletes innermost {}" 'fn(hi)' "$BUFFER"
+
+setup_buf 'plain text' 2
+if _hx_surround_delete '('; then
+  (( _t_fail += 1 )); print -ru2 -- "FAIL [md( miss should return 1]"
+else
+  (( _t_pass += 1 ))
+fi
+
+setup_buf $'a\nb\n\nc\nd' 0
+_hx_select_textobject inner p
+sels_str; assert_eq "mip selects paragraph" "0:4@1" "$REPLY"
+_hx_reset_single 0
+_hx_select_textobject around p
+sels_str; assert_eq "map selects paragraph + blank line" "0:5@1" "$REPLY"
+
+setup_buf '/usr/bin/env' 2
+_hx_select_textobject inner '/'
+sels_str; assert_eq "mi/ selects inner slash delimiter" "1:4@1" "$REPLY"
+_hx_select_textobject around '/'
+sels_str; assert_eq "ma/ selects around slash delimiter" "0:5@1" "$REPLY"
+assert_eq "mi- binds cleanly" '"-" hx-textobj-inner' "$(bindkey -M hx-match-in -- '-')"
+
+# Select-mode exit consistency & bracketed paste helper
+setup_buf "foo" 0
+_hx_mode=select; _hx_anc=(0); _hx_hed=(2); _hx_pri=1; _hx_normalize
+_hx_w_upper_case
+assert_eq "v + upper exits Select mode" "normal" "$_hx_mode"
+
+setup_buf $'foo\nbar' 0
+_hx_mode=select; _hx_anc=(0); _hx_hed=(2); _hx_pri=1; _hx_normalize
+_hx_w_join_lines
+assert_eq "v + J stays in Select mode" "select" "$_hx_mode"
+
+setup_buf "ab cd" 0
+_hx_anc=(0); _hx_hed=(2); _hx_pri=1; _hx_normalize
+_hx_apply_bracketed_paste $'ZZ\r\nYY'
+assert_eq "Normal bracketed paste normalizes CRLF and pastes before" $'ZZ\nYYab cd' "$BUFFER"
+sels_str; assert_eq "Normal bracketed paste selects pasted text" "0:5@1" "$REPLY"
+
+setup_buf "abcdef" 0
+_hx_mode=select; _hx_anc=(0); _hx_hed=(3); _hx_pri=1; _hx_normalize
+_hx_apply_bracketed_paste "ZZ"
+assert_eq "Select bracketed paste inserts before cursor" "abZZcdef" "$BUFFER"
+sels_str; assert_eq "Select bracketed paste extends selection" "0:5@1" "$REPLY"
+assert_eq "Select bracketed paste exits Select mode" "normal" "$_hx_mode"
+
+# C3 & M5: Select bracketed paste backward, 1-char, virtual EOL, mc, and single-cursor insert guard
+setup_buf "abcdef" 0
+_hx_mode=select; _hx_anc=(4); _hx_hed=(1); _hx_pri=1; _hx_normalize
+_hx_apply_bracketed_paste "ZZ"
+assert_eq "Select backward bracketed paste buf" "aZZbcdef" "$BUFFER"
+sels_str; assert_eq "Select backward bracketed paste shifts both endpoints" "6:3@1" "$REPLY"
+
+setup_buf "abcdef" 0
+_hx_mode=select; _hx_anc=(0); _hx_hed=(1); _hx_pri=1; _hx_normalize
+_hx_apply_bracketed_paste "ZZ"
+sels_str; assert_eq "Select 1-char bracketed paste shifts both endpoints" "2:3@1" "$REPLY"
+
+setup_buf "abcdef" 6
+_hx_mode=select
+_hx_apply_bracketed_paste "ZZ"
+sels_str; assert_eq "Select virtual-EOL bracketed paste stays at virtual EOL" "8:9@1" "$REPLY"
+
+setup_buf "abcdef" 0
+_hx_mode=select; _hx_anc=(0 3); _hx_hed=(2 6); _hx_pri=1; _hx_normalize
+_hx_apply_bracketed_paste "ZZ"
+assert_eq "Select mc bracketed paste buf" "aZZbcdeZZf" "$BUFFER"
+sels_str; assert_eq "Select mc bracketed paste extends both" "0:4,5:10@1" "$REPLY"
+
+setup_buf "ab" 1
+_hx_mode=insert; _hx_insert_mc=0; LBUFFER="a"; RBUFFER="b"
+_hx_apply_bracketed_paste "ZZ"
+assert_eq "single-cursor insert bracketed paste guard appends to LBUFFER" "aZZ" "$LBUFFER"
+
+# C4: Anchored regexes (^ / $) in s and S, zero-width regexes, S/K/Alt-K smart-case & pri fallback
+setup_buf $'aaa\naaa' 0
+_hx_motion_select_all
+_hx_select_regex_apply "^a"
+sels_str; assert_eq "s ^a matches only line starts" "0:1,4:5@1" "$REPLY"
+
+setup_buf $'aaa\naaa' 0
+_hx_motion_select_all
+_hx_select_regex_apply 'a$'
+sels_str; assert_eq "s a$ matches only line ends" "2:3,6:7@1" "$REPLY"
+
+setup_buf $'abab\nab' 0
+_hx_motion_select_all
+_hx_select_regex_apply '^a|b'
+sels_str; assert_eq "s ^a|b disables ^ at off > 0 while matching |b" "0:1,1:2,3:4,5:6,6:7@1" "$REPLY"
+
+setup_buf "aba" 0
+_hx_motion_select_all
+_hx_select_regex_apply '[^a]'
+sels_str; assert_eq "s [^a] does not treat bracket ^ as anchor" "1:2@1" "$REPLY"
+
+setup_buf "bab" 0
+_hx_motion_select_all
+_hx_select_regex_apply 'a*'
+sels_str; assert_eq "s zero-width a* terminates cleanly" "1:2@1" "$REPLY"
+
+setup_buf "foo bar" 0
+_hx_motion_select_all
+_hx_split_regex_apply '^[a-z]'
+sels_str; assert_eq "S ^[a-z] splits only at start of line" "1:7@1" "$REPLY"
+
+setup_buf "aXbxc" 0
+_hx_motion_select_all
+_hx_split_regex_apply "x"
+sels_str; assert_eq "S lowercase smart-case splits on X and x" "0:1,2:3,4:5@1" "$REPLY"
+
+setup_buf $'FOO\nbar\nBAZ' 0
+_hx_motion_select_all
+_hx_split_on_newlines
+_hx_pri=2
+_hx_filter_regex_apply keep "ba"
+sels_str; assert_eq "K smart-case matches bar and BAZ" "4:7,8:11@1" "$REPLY"
+
+setup_buf $'foo\nbar\nbaz' 0
+_hx_motion_select_all
+_hx_split_on_newlines
+_hx_pri=1
+_hx_filter_regex_apply remove "foo"
+sels_str; assert_eq "Alt-K primary removal falls forward to next kept sel" "4:7,8:11@1" "$REPLY"
+if _hx_filter_regex_apply remove "ba"; then
+  (( _t_fail += 1 )); print -ru2 -- "FAIL [Alt-K 0-remaining should return 1]"
+else
+  (( _t_pass += 1 ))
+fi
+sels_str; assert_eq "Alt-K 0-remaining leaves selections intact" "4:7,8:11@1" "$REPLY"
+
+# E1: Single-cursor a + Delete + Esc preserves selection
+setup_buf "echo hello world" 5
+_hx_select_textobject inner w
+_hx_append_after
+BUFFER="echo helloworld"; CURSOR=10; _hx_zle_line_pre_redraw
+_hx_exit_insert
+sels_str; assert_eq "a + Delete + Esc keeps hello selected" "5:10@1" "$REPLY"
+
+# E2: Alt-x on single partial line starting at col 0 is noop; backward multiline shrinks
+setup_buf $'first\nsecond' 0
+_hx_anc=(0); _hx_hed=(5); _hx_pri=1; _hx_normalize
+_hx_motion_shrink_to_line_bounds
+sels_str; assert_eq "Alt-x on single partial line from col 0 is noop" "0:5@1" "$REPLY"
+_hx_anc=(6); _hx_hed=(9); _hx_pri=1; _hx_normalize
+_hx_motion_shrink_to_line_bounds
+sels_str; assert_eq "Alt-x on line 2 partial from col 0 is noop" "6:9@1" "$REPLY"
+setup_buf $'first\nsecond\nthird' 0
+_hx_anc=(15); _hx_hed=(2); _hx_pri=1; _hx_normalize
+_hx_motion_shrink_to_line_bounds
+sels_str; assert_eq "Alt-x on backward multiline preserves backward orientation" "13:6@1" "$REPLY"
+
+# E3: b/e on single space, w/e twice at EOF, W/E/B across newlines
+setup_buf "foo bar" 3
+_hx_motion_word_prev_start 0 0
+sels_str; assert_eq "b from single space includes space" "4:0@1" "$REPLY"
+setup_buf "foo bar" 3
+_hx_motion_word_next_end 0 0
+sels_str; assert_eq "e from single space includes space" "3:7@1" "$REPLY"
+setup_buf "foo" 0
+_hx_motion_word_next_start 0 0
+_hx_motion_word_next_start 0 0
+sels_str; assert_eq "w twice on final word advances to virtual EOL" "3:4@1" "$REPLY"
+setup_buf "foo" 0
+_hx_motion_word_next_end 0 0
+_hx_motion_word_next_end 0 0
+sels_str; assert_eq "e twice on final word advances to virtual EOL" "3:4@1" "$REPLY"
+setup_buf $'foo.bar\n\nbaz.qux' 0
+_hx_motion_word_next_start 1 0
+_hx_motion_word_next_start 1 0
+sels_str; assert_eq "W x2 across blank line selects baz.qux" "9:16@1" "$REPLY"
+_hx_motion_word_prev_start 1 0
+sels_str; assert_eq "B from end of baz.qux selects baz.qux" "16:9@1" "$REPLY"
+_hx_motion_word_prev_start 1 0
+sels_str; assert_eq "B x2 across blank line selects foo.bar" "7:0@1" "$REPLY"
+
+# E4: J and Alt-J on blank / whitespace-only lines and trailing spaces
+setup_buf $'foo\n\nbar' 0
+_hx_motion_select_all
+_hx_join_lines 0
+assert_eq "%J on foo\\n\\nbar collapses to single space" "foo bar" "$BUFFER"
+setup_buf $'foo\n   \n  bar' 0
+_hx_motion_select_all
+_hx_join_lines 1
+assert_eq "%Alt-J on whitespace blank line collapses to single space" "foo bar" "$BUFFER"
+sels_str; assert_eq "%Alt-J selects single space" "3:4@1" "$REPLY"
+setup_buf $'foo\n\nbar' 0
+_hx_join_lines 0
+assert_eq "single-line J on blank next line deletes nl without space" $'foo\nbar' "$BUFFER"
+setup_buf $'foo  \n  bar' 0
+_hx_join_lines 0
+assert_eq "single-line J preserves trailing spaces + join space" "foo   bar" "$BUFFER"
+
+# E6: mip/map on blank line, trailing blank, and last paragraph
+setup_buf $'a\n\nb' 2
+_hx_select_textobject inner p
+sels_str; assert_eq "mip on blank line jumps forward to next paragraph" "3:4@1" "$REPLY"
+setup_buf $'a\n\nb' 2
+_hx_select_textobject around p
+sels_str; assert_eq "map on blank line selects next paragraph" "3:4@1" "$REPLY"
+setup_buf $'a\n\nb' 3
+_hx_select_textobject around p
+sels_str; assert_eq "map on last paragraph omits preceding blank line" "3:4@1" "$REPLY"
+setup_buf $'a\n\n' 2
+_hx_select_textobject inner p
+sels_str; assert_eq "mip on trailing blank selects preceding paragraph" "0:2@1" "$REPLY"
+
+# E7: chained delimiters /usr/bin/env at bin, "a" b "c" at b, multiline quotes, mi\ / mi^
+setup_buf '/usr/bin/env' 6
+_hx_select_textobject inner '/'
+sels_str; assert_eq "mi/ on chained /usr/bin/env selects bin" "5:8@1" "$REPLY"
+setup_buf '"a" b "c"' 4
+_hx_select_textobject inner '"'
+sels_str; assert_eq "mi\" between quotes selects ' b '" "3:6@1" "$REPLY"
+setup_buf $'echo "a\nb" end' 6
+_hx_select_textobject inner '"'
+sels_str; assert_eq "mi\" matches multiline quote" "6:9@1" "$REPLY"
+assert_eq "mi\\ binds cleanly" '"\\\\" hx-textobj-inner' "$(bindkey -M hx-match-in -- '\\')"
+assert_eq "mi^ binds cleanly" '"\^" hx-textobj-inner' "$(bindkey -M hx-match-in -- '\^')"
+
+# E8: > skips whitespace-only lines; 2< strips 2 leading tabs
+setup_buf $'a\n   \nb' 0
+_hx_motion_select_all
+_hx_indent_lines indent
+assert_eq "> skips whitespace-only line" $'  a\n   \n  b' "$BUFFER"
+setup_buf $'\t\tfoo' 0
+_hx_count=2; _hx_indent_lines unindent
+assert_eq "2< strips two leading tabs" "foo" "$BUFFER"
+
+# M2, M3, M6: c at virtual EOL yank, linewise P on empty buffer, 2p/mc linewise, Alt-s primary
+setup_buf "foo" 3
+_hx_yank=("keepme")
+_hx_delete_selections 1 1
+assert_eq "c at virtual EOL preserves yank" "keepme" "${_hx_yank[1]}"
+_hx_exit_insert
+
+setup_buf "" 0
+_hx_yank=($'hello\n')
+_hx_paste_selections before 0
+assert_eq "linewise P on empty buffer avoids trailing blank line" "hello" "$BUFFER"
+sels_str; assert_eq "linewise P on empty buffer selects line" "0:6@1" "$REPLY"
+
+setup_buf $'a\nb' 0
+_hx_yank=($'x\n')
+_hx_count=2; _hx_paste_selections after 0
+assert_eq "2p linewise pastes two lines below" $'a\nx\nx\nb' "$BUFFER"
+
+setup_buf $'a\nb\nc\nd' 0
+_hx_anc=(0 4); _hx_hed=(3 7); _hx_pri=2; _hx_normalize
+_hx_split_on_newlines
+assert_eq "Alt-s preserves primary on cursor line in second group" "4" "$_hx_pri"
+
+# Undo 200-entry eviction cap, gl/o/>/ms/r/~/Alt-)/paste undo, _hx_tx_active cleanliness
+setup_buf "x" 0
+local -i ui
+for (( ui = 1; ui <= 205; ui++ )); do
+  _hx_yank=("y")
+  _hx_paste_selections after 0
+done
+assert_eq "undo stack caps at 200 entries" "200" "$#_hx_u_pre_buf"
+assert_eq "tx_active clean after edits" "0" "$_hx_tx_active"
+
+setup_buf "git status" 9
+POSTDISPLAY=" --short"
+_hx_goto_line_end 0
+_hx_undo
+assert_eq "gl autosuggest undo restores buffer" "git status" "$BUFFER"
+
+setup_buf "hello" 0
+_hx_motion_select_all
+_hx_surround_add '"'
+_hx_undo
+assert_eq "ms\" undo restores buffer" "hello" "$BUFFER"
+_hx_redo
+assert_eq "ms\" redo reapplies quotes" '"hello"' "$BUFFER"
+
+setup_buf "   " 0
+_hx_motion_select_all
+_hx_trim_selections
+sels_str; assert_eq "_ on all-whitespace collapses to cursor" "3:4@1" "$REPLY"
+
+setup_buf $'l1\nl2\nl3' 0
+_hx_mode=select; _hx_count=99; _hx_goto_line 1
+sels_str; assert_eq "99G in Select mode clamps to last line and extends" "0:7@1" "$REPLY"
+
+# Additional Select-mode exit checks (y, p, P, R, >, < exit; Alt-J, u, U, Alt-) stay)
+setup_buf "foo bar" 0
+_hx_mode=select; _hx_anc=(0); _hx_hed=(3); _hx_pri=1; _hx_normalize
+_hx_w_yank; assert_eq "v + y exits Select" "normal" "$_hx_mode"
+_hx_mode=select; _hx_w_paste_after; assert_eq "v + p exits Select" "normal" "$_hx_mode"
+_hx_mode=select; _hx_w_paste_before; assert_eq "v + P exits Select" "normal" "$_hx_mode"
+_hx_mode=select; _hx_w_replace_yank; assert_eq "v + R exits Select" "normal" "$_hx_mode"
+_hx_mode=select; _hx_w_indent; assert_eq "v + > exits Select" "normal" "$_hx_mode"
+_hx_mode=select; _hx_w_unindent; assert_eq "v + < exits Select" "normal" "$_hx_mode"
+_hx_mode=select; _hx_w_undo; assert_eq "v + u stays in Select" "select" "$_hx_mode"
+_hx_mode=select; _hx_w_redo; assert_eq "v + U stays in Select" "select" "$_hx_mode"
+setup_buf $'a\nb' 0
+_hx_mode=select; _hx_motion_select_all
+_hx_w_join_lines_space; assert_eq "v + Alt-J stays in Select" "select" "$_hx_mode"
 
 print -- "unit tests: $_t_pass passed, $_t_fail failed"
 (( _t_fail == 0 ))

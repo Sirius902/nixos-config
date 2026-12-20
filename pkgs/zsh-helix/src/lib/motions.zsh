@@ -47,13 +47,12 @@ _hx_motion_right() {
   if (( ! extend && $#_hx_anc == 1 )) && [[ $_hx_mode == normal && -n $POSTDISPLAY ]]; then
     _hx_cursor_of ${_hx_anc[1]} ${_hx_hed[1]}
     if (( len > 0 && REPLY >= len - 1 )) || (( len == 0 )); then
-      _hx_undo_save
-      zle .split-undo 2>/dev/null || true
+      _hx_undo_begin
       BUFFER+=$POSTDISPLAY
       _hx_clear_autosuggest
       _hx_reset_single $(( $#BUFFER > 0 ? $#BUFFER - 1 : 0 ))
-      _hx_undo_save
-      return
+      _hx_undo_commit
+      return 0
     fi
   fi
 
@@ -170,24 +169,27 @@ _hx_motion_word_next_start() {
       (( cur >= len )) && break
 
       start=$cur
-      if (( cur + 1 < len )); then
-        _hx_char_class "${BUFFER[$(( cur + 1 ))]}" $long; cls=$REPLY
+      _hx_char_class "${BUFFER[$(( cur + 1 ))]}" $long; cls=$REPLY
+      if (( cls == 0 || cur + 1 == len )); then
+        start=$(( cur + 1 ))
+      elif (( cur + 1 < len )); then
         _hx_char_class "${BUFFER[$(( cur + 2 ))]}" $long; next_cls=$REPLY
         if (( cls != next_cls )) && ! (( cls >= 2 && next_cls == 1 )); then
           start=$(( cur + 1 ))
         fi
       fi
 
+      while (( start < len )) && [[ ${BUFFER[$(( start + 1 ))]} == $'\n' ]]; do
+        (( start++ ))
+      done
+      if (( start >= len )); then
+        _hx_put_cursor $k $len $extend
+        break
+      fi
+
       pos=$start
       _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long; cls=$REPLY
-      if (( cls == 0 )); then
-        (( pos++ ))
-        while (( pos < len )); do
-          _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long
-          (( REPLY == 1 )) || break
-          (( pos++ ))
-        done
-      elif (( cls == 1 )); then
+      if (( cls == 1 )); then
         while (( pos < len )); do
           _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long
           (( REPLY == 1 )) || break
@@ -238,35 +240,41 @@ _hx_motion_word_next_end() {
       (( cur >= len )) && break
 
       start=$cur
-      if (( cur + 1 < len )); then
-        _hx_char_class "${BUFFER[$(( cur + 1 ))]}" $long; cls=$REPLY
+      _hx_char_class "${BUFFER[$(( cur + 1 ))]}" $long; cls=$REPLY
+      if (( cls == 0 || cur + 1 == len )); then
+        start=$(( cur + 1 ))
+      elif (( cur + 1 < len )); then
         _hx_char_class "${BUFFER[$(( cur + 2 ))]}" $long; next_cls=$REPLY
-        if (( cls != next_cls )); then
+        if (( cls != next_cls )) && ! (( cls == 1 && next_cls >= 2 )); then
           start=$(( cur + 1 ))
         fi
       fi
 
+      while (( start < len )) && [[ ${BUFFER[$(( start + 1 ))]} == $'\n' ]]; do
+        (( start++ ))
+      done
+      if (( start >= len )); then
+        _hx_put_cursor $k $len $extend
+        break
+      fi
+
       pos=$start
       _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long; cls=$REPLY
-      if (( cls == 0 )); then
-        (( pos++ ))
-      else
-        if (( cls == 1 )); then
+      if (( cls == 1 )); then
+        while (( pos < len )); do
+          _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long
+          (( REPLY == 1 )) || break
+          (( pos++ ))
+        done
+      fi
+      if (( pos < len )); then
+        _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long; cls=$REPLY
+        if (( cls >= 2 )); then
           while (( pos < len )); do
             _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long
-            (( REPLY == 1 )) || break
+            (( REPLY == cls )) || break
             (( pos++ ))
           done
-        fi
-        if (( pos < len )); then
-          _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long; cls=$REPLY
-          if (( cls >= 2 )); then
-            while (( pos < len )); do
-              _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long
-              (( REPLY == cls )) || break
-              (( pos++ ))
-            done
-          fi
         fi
       fi
       end=$pos
@@ -308,7 +316,7 @@ _hx_motion_word_prev_start() {
       else
         _hx_char_class "${BUFFER[$(( cur + 1 ))]}" $long; cls=$REPLY
         _hx_char_class "${BUFFER[$cur]}" $long; prev_cls=$REPLY
-        if (( cls != prev_cls )); then
+        if (( cls == 0 || (cls != prev_cls && ! (cls == 1 && prev_cls >= 2)) )); then
           start_anc=$cur
           pos=$(( cur - 1 ))
         else
@@ -317,32 +325,38 @@ _hx_motion_word_prev_start() {
         fi
       fi
 
+      if [[ ${BUFFER[$(( pos + 1 ))]} == $'\n' ]]; then
+        while (( pos > 0 )) && [[ ${BUFFER[$(( pos + 1 ))]} == $'\n' ]]; do
+          (( pos-- ))
+        done
+        if [[ ${BUFFER[$(( pos + 1 ))]} == $'\n' ]]; then
+          _hx_put_cursor $k 0 $extend
+          break
+        fi
+        start_anc=$(( pos + 1 ))
+      fi
+
       _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long; cls=$REPLY
-      if (( cls == 0 )); then
-        # Single newline boundary.
-        :
-      else
-        if (( cls == 1 )); then
-          while (( pos > 0 )); do
-            _hx_char_class "${BUFFER[$pos]}" $long
-            (( REPLY == 1 )) || break
+      if (( cls == 1 )); then
+        while (( pos > 0 )); do
+          _hx_char_class "${BUFFER[$pos]}" $long
+          (( REPLY == 1 )) || break
+          (( pos-- ))
+        done
+        if (( pos > 0 )); then
+          _hx_char_class "${BUFFER[$pos]}" $long
+          if (( REPLY >= 2 )); then
             (( pos-- ))
-          done
-          if (( pos > 0 )); then
-            _hx_char_class "${BUFFER[$pos]}" $long
-            if (( REPLY >= 2 )); then
-              (( pos-- ))
-            fi
           fi
         fi
-        _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long; cls=$REPLY
-        if (( cls >= 2 )); then
-          while (( pos > 0 )); do
-            _hx_char_class "${BUFFER[$pos]}" $long
-            (( REPLY == cls )) || break
-            (( pos-- ))
-          done
-        fi
+      fi
+      _hx_char_class "${BUFFER[$(( pos + 1 ))]}" $long; cls=$REPLY
+      if (( cls >= 2 )); then
+        while (( pos > 0 )); do
+          _hx_char_class "${BUFFER[$pos]}" $long
+          (( REPLY == cls )) || break
+          (( pos-- ))
+        done
       fi
 
       if (( extend )); then
@@ -452,7 +466,7 @@ _hx_motion_find_char() {
 # Repeat last f/t/F/T (Alt-.); pass $1=extend.
 _hx_motion_repeat_find() {
   emulate -L zsh
-  [[ -n $_hx_last_find_kind ]] || return
+  [[ -n $_hx_last_find_kind ]] || return 0
   _hx_motion_find_char "$_hx_last_find_kind" "$_hx_last_find_char" ${1:-0}
 }
 
@@ -521,6 +535,88 @@ _hx_motion_extend_to_line_bounds() {
   _hx_normalize
 }
 
+# Shrink selection to exclude partial leading/trailing lines (Alt-x).
+_hx_motion_shrink_to_line_bounds() {
+  emulate -L zsh
+  local -i len=$#BUFFER k n=$#_hx_anc a h f t ls_start ls_end le end_probe line_full_end nf nt
+  _hx_count=0
+  _hx_sticky_cols=()
+
+  for (( k = 1; k <= n; k++ )); do
+    a=${_hx_anc[$k]}
+    h=${_hx_hed[$k]}
+    f=$(( a < h ? a : h ))
+    t=$(( a < h ? h : a ))
+    _hx_line_start $f; ls_start=$REPLY
+    if (( f > ls_start )); then
+      _hx_line_end $f
+      nf=$(( REPLY + 1 ))
+    else
+      nf=$f
+    fi
+    end_probe=$(( t > f ? t - 1 : f ))
+    (( end_probe > len )) && end_probe=$len
+    _hx_line_start $end_probe; ls_end=$REPLY
+    _hx_line_end $end_probe; le=$REPLY
+    line_full_end=$(( le < len ? le + 1 : le ))
+    if (( t < line_full_end )); then
+      nt=$ls_end
+    else
+      nt=$t
+    fi
+    if (( nf < nt )); then
+      if (( a > h )); then
+        _hx_anc[$k]=$nt
+        _hx_hed[$k]=$nf
+      else
+        _hx_anc[$k]=$nf
+        _hx_hed[$k]=$nt
+      fi
+    elif (( nf == nt && ls_start != ls_end )); then
+      _hx_anc[$k]=$nf
+      _hx_hed[$k]=$(( nf + 1 ))
+    fi
+  done
+  _hx_normalize
+}
+
+# Trim leading and trailing whitespace from every selection (_).
+_hx_trim_selections() {
+  emulate -L zsh
+  local -i len=$#BUFFER k n=$#_hx_anc a h f t tc bwd
+  _hx_count=0
+  _hx_sticky_cols=()
+
+  for (( k = 1; k <= n; k++ )); do
+    a=${_hx_anc[$k]}
+    h=${_hx_hed[$k]}
+    bwd=$(( a > h ? 1 : 0 ))
+    f=$(( bwd ? h : a ))
+    t=$(( bwd ? a : h ))
+    tc=$(( t > len ? len : t ))
+    while (( f < tc )) && [[ ${BUFFER[$(( f + 1 ))]} == [[:space:]] ]]; do
+      (( f++ ))
+    done
+    while (( tc > f )) && [[ ${BUFFER[$tc]} == [[:space:]] ]]; do
+      (( tc-- ))
+    done
+    if (( f < tc )); then
+      if (( bwd )); then
+        _hx_anc[$k]=$tc
+        _hx_hed[$k]=$f
+      else
+        _hx_anc[$k]=$f
+        _hx_hed[$k]=$tc
+      fi
+    else
+      _hx_cursor_of $a $h
+      _hx_anc[$k]=$REPLY
+      _hx_hed[$k]=$(( REPLY + 1 ))
+    fi
+  done
+  _hx_normalize
+}
+
 # Select entire buffer (%).
 _hx_motion_select_all() {
   emulate -L zsh
@@ -575,7 +671,7 @@ _hx_ensure_forward() {
   _hx_normalize
 }
 
-# Goto motions: gh, gl, gs, gg, ge.
+# Goto motions: gh, gl, gs, gg, ge, G, gw.
 _hx_goto_line_start() {
   emulate -L zsh
   local -i extend=${1:-0} k n=$#_hx_anc cur
@@ -600,13 +696,12 @@ _hx_goto_line_end() {
   if (( ! extend && n == 1 )) && [[ $_hx_mode == normal && -n $POSTDISPLAY ]]; then
     _hx_cursor_of ${_hx_anc[1]} ${_hx_hed[1]}
     if (( len > 0 && REPLY >= len - 1 )) || (( len == 0 )); then
-      _hx_undo_save
-      zle .split-undo 2>/dev/null || true
+      _hx_undo_begin
       BUFFER+=$POSTDISPLAY
       _hx_clear_autosuggest
       _hx_reset_single $(( $#BUFFER > 0 ? $#BUFFER - 1 : 0 ))
-      _hx_undo_save
-      return
+      _hx_undo_commit
+      return 0
     fi
   fi
 
@@ -677,6 +772,16 @@ _hx_goto_last_line() {
     _hx_put_cursor $k $ls $extend
   done
   _hx_normalize
+}
+
+# Goto line by numeric count (<count>G); no-op without count (stock Helix).
+_hx_goto_line() {
+  emulate -L zsh
+  local -i extend=${1:-0}
+  if (( _hx_count > 0 )); then
+    _hx_goto_first_line $extend
+  fi
+  return 0
 }
 
 # Scan BUFFER for 2+-char [[:alnum:]_] words (excluding the word under the primary cursor),
@@ -846,7 +951,7 @@ _hx_goto_word() {
   _hx_gw_build_overlay "$orig_buf" "$label_style"
 
   # Shadow BUFFER/region_highlight locally so zle -R renders labels in-place
-  # without advancing UNDO_CHANGE_NO or re-triggering syntax highlighting.
+  # without mutating undo history or re-triggering syntax highlighting.
   () {
     local +h BUFFER=$_hx_gw_overlay_buf
     local +h CURSOR=$orig_cursor

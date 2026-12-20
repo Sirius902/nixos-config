@@ -5,9 +5,15 @@ _hx_after_history_nav() {
   _hx_mode=normal
   _hx_insert_mc=0
   _hx_ins_pos=()
+  _hx_ins_kind=point
+  _hx_ins_span=()
+  _hx_ins_anc=()
   _hx_undo_clear
   _hx_reset_single $(( CURSOR > $#BUFFER ? $#BUFFER : CURSOR ))
-  zle 2>/dev/null && zle -K hx-normal
+  if zle 2>/dev/null; then
+    zle -K hx-normal
+  fi
+  return 0
 }
 
 _hx_search_backward() {

@@ -12,20 +12,30 @@ typeset -g  _hx_last_find_kind=''
 typeset -g  _hx_last_find_char=''
 typeset -ga _hx_sticky_cols=()
 
-typeset -gA _hx_undo_anc=()
-typeset -gA _hx_undo_hed=()
-typeset -gA _hx_undo_pri=()
-typeset -ga _hx_undo_order=()
-typeset -gi _hx_insert_undo_base=-1
-typeset -gA _hx_undo_jump=()
-typeset -gA _hx_undo_steps=()
-typeset -gA _hx_redo_steps=()
-typeset -gA _hx_redo_sel_anc=()
-typeset -gA _hx_redo_sel_hed=()
-typeset -gA _hx_redo_sel_pri=()
+typeset -ga _hx_u_pre_buf=()  _hx_u_pre_anc=()  _hx_u_pre_hed=()  _hx_u_pre_pri=()
+typeset -ga _hx_u_post_buf=() _hx_u_post_anc=() _hx_u_post_hed=() _hx_u_post_pri=()
+typeset -ga _hx_r_pre_buf=()  _hx_r_pre_anc=()  _hx_r_pre_hed=()  _hx_r_pre_pri=()
+typeset -ga _hx_r_post_buf=() _hx_r_post_anc=() _hx_r_post_hed=() _hx_r_post_pri=()
+
+typeset -gi _hx_tx_active=0
+typeset -g  _hx_tx_buf=''
+typeset -g  _hx_tx_anc=''
+typeset -g  _hx_tx_hed=''
+typeset -gi _hx_tx_pri=1
 
 typeset -gi _hx_insert_mc=0
 typeset -ga _hx_ins_pos=()
+typeset -g  _hx_ins_kind=point
+typeset -ga _hx_ins_span=()
+typeset -ga _hx_ins_anc=()
+typeset -g  _hx_ins_orig_left=''
+typeset -g  _hx_ins_orig_right=''
+typeset -gi _hx_ins_orig_f=0
+typeset -gi _hx_ins_orig_span=1
+typeset -gi _hx_ins_prev_len=0
+typeset -gi _hx_ins_prev_cur=0
+
+typeset -g  _hx_last_regex=''
 
 typeset -ga _hx_ed_from=()
 typeset -ga _hx_ed_to=()
@@ -40,7 +50,7 @@ typeset -g  _hx_clipboard_copy=''
 typeset -g  _hx_clipboard_paste=''
 typeset -gi _hx_clipboard_probed=0
 
-# Minibuffer live-preview state (active only while inside s / S recursive-edit).
+# Minibuffer live-preview state (active only while inside s / S / K / Alt-K recursive-edit).
 typeset -g  _hx_mb_mode=''
 typeset -g  _hx_mb_orig_buf=''
 typeset -gi _hx_mb_p_off=0
@@ -49,6 +59,7 @@ typeset -gi _hx_mb_prompt_end=0
 typeset -ga _hx_mb_base_hl=()
 typeset -ga _hx_match_anc=()
 typeset -ga _hx_match_hed=()
+typeset -gi _hx_match_pri=1
 
 # Jump-label (gw) working state shared between pure helpers and _hx_goto_word.
 typeset -ga _hx_gw_starts=()
@@ -82,6 +93,10 @@ _hx_reset_single() {
   _hx_count=0
   CURSOR=$p
   REGION_ACTIVE=0
+  if zle 2>/dev/null && (( ! ZLE_RECURSIVE )) && [[ $_hx_mode != insert ]] && (( $+functions[_hx_sync_highlights] )); then
+    _hx_sync_highlights
+  fi
+  return 0
 }
 
 # Compute 0-based cursor cell from half-open (anc, hed) into REPLY.
@@ -308,67 +323,80 @@ _hx_normalize() {
   _hx_cursor_of ${_hx_anc[$_hx_pri]} ${_hx_hed[$_hx_pri]}
   CURSOR=$REPLY
   REGION_ACTIVE=0
-}
-
-# Save current selections keyed by ZLE's UNDO_CHANGE_NO.
-_hx_undo_save() {
-  emulate -L zsh
-  (( $+UNDO_CHANGE_NO )) || return 0
-  local key=$UNDO_CHANGE_NO
-  if (( ! ${+_hx_undo_anc[$key]} )); then
-    _hx_undo_order+=($key)
-    if (( $#_hx_undo_order > 200 )); then
-      local old=${_hx_undo_order[1]}
-      shift _hx_undo_order
-      unset "_hx_undo_anc[$old]" "_hx_undo_hed[$old]" "_hx_undo_pri[$old]"
-    fi
+  if zle 2>/dev/null && (( ! ZLE_RECURSIVE )) && [[ $_hx_mode != insert ]] && (( $+functions[_hx_sync_highlights] )); then
+    _hx_sync_highlights
   fi
-  _hx_undo_anc[$key]="${_hx_anc[*]}"
-  _hx_undo_hed[$key]="${_hx_hed[*]}"
-  _hx_undo_pri[$key]=$_hx_pri
+  return 0
 }
 
-# Restore selections for the current UNDO_CHANGE_NO, or fall back to CURSOR.
-_hx_undo_restore() {
+# Begin an undo transaction capturing pre-edit buffer and selections.
+# Zsh's UNDO_CHANGE_NO never changes on zle .undo/.redo, so zsh-helix tracks
+# its own bounded pre/post undo stack.
+_hx_undo_begin() {
   emulate -L zsh
-  if (( $+UNDO_CHANGE_NO )) && (( ${+_hx_undo_anc[$UNDO_CHANGE_NO]} )); then
-    _hx_anc=(${=_hx_undo_anc[$UNDO_CHANGE_NO]})
-    _hx_hed=(${=_hx_undo_hed[$UNDO_CHANGE_NO]})
-    _hx_pri=${_hx_undo_pri[$UNDO_CHANGE_NO]}
-    _hx_normalize
-  else
-    _hx_reset_single $CURSOR
+  _hx_tx_active=1
+  _hx_tx_buf=$BUFFER
+  _hx_tx_anc="${(j: :)_hx_anc}"
+  _hx_tx_hed="${(j: :)_hx_hed}"
+  _hx_tx_pri=$_hx_pri
+  if zle 2>/dev/null && (( ! ZLE_RECURSIVE )); then
+    zle .split-undo
   fi
+  return 0
 }
 
-# Clear all undo snapshots (called on new prompt line).
+# Commit the active undo transaction if BUFFER actually changed.
+_hx_undo_commit() {
+  emulate -L zsh
+  (( _hx_tx_active )) || return 0
+  _hx_tx_active=0
+  [[ $BUFFER == $_hx_tx_buf ]] && return 0
+
+  _hx_r_pre_buf=();  _hx_r_pre_anc=();  _hx_r_pre_hed=();  _hx_r_pre_pri=()
+  _hx_r_post_buf=(); _hx_r_post_anc=(); _hx_r_post_hed=(); _hx_r_post_pri=()
+
+  _hx_u_pre_buf+=("$_hx_tx_buf")
+  _hx_u_pre_anc+=("$_hx_tx_anc")
+  _hx_u_pre_hed+=("$_hx_tx_hed")
+  _hx_u_pre_pri+=($_hx_tx_pri)
+  _hx_u_post_buf+=("$BUFFER")
+  _hx_u_post_anc+=("${(j: :)_hx_anc}")
+  _hx_u_post_hed+=("${(j: :)_hx_hed}")
+  _hx_u_post_pri+=($_hx_pri)
+
+  if (( $#_hx_u_pre_buf > 200 )); then
+    shift _hx_u_pre_buf  _hx_u_pre_anc  _hx_u_pre_hed  _hx_u_pre_pri
+    shift _hx_u_post_buf _hx_u_post_anc _hx_u_post_hed _hx_u_post_pri
+  fi
+  return 0
+}
+
+# Clear undo/redo history and any open transaction (called on new prompt / history nav).
 _hx_undo_clear() {
   emulate -L zsh
-  _hx_undo_anc=()
-  _hx_undo_hed=()
-  _hx_undo_pri=()
-  _hx_undo_order=()
-  _hx_undo_jump=()
-  _hx_undo_steps=()
-  _hx_redo_steps=()
-  _hx_redo_sel_anc=()
-  _hx_redo_sel_hed=()
-  _hx_redo_sel_pri=()
-  _hx_insert_undo_base=-1
+  _hx_u_pre_buf=();  _hx_u_pre_anc=();  _hx_u_pre_hed=();  _hx_u_pre_pri=()
+  _hx_u_post_buf=(); _hx_u_post_anc=(); _hx_u_post_hed=(); _hx_u_post_pri=()
+  _hx_r_pre_buf=();  _hx_r_pre_anc=();  _hx_r_pre_hed=();  _hx_r_pre_pri=()
+  _hx_r_post_buf=(); _hx_r_post_anc=(); _hx_r_post_hed=(); _hx_r_post_pri=()
+  _hx_tx_active=0
+  _hx_tx_buf=''
+  _hx_tx_anc=''
+  _hx_tx_hed=''
+  _hx_tx_pri=1
+  return 0
 }
 
 # Apply disjoint left-to-right edits specified in _hx_ed_from, _hx_ed_to, _hx_ed_rep.
 # Populates _hx_ed_new_from and _hx_ed_new_to with post-edit offsets.
-# Pass $1=1 to split ZLE undo before mutating (default 1).
+# Pass $1=1 to begin an undo transaction before mutating (default 1).
 _hx_apply_edits() {
   emulate -L zsh
   local -i do_split=${1:-1}
   local -i n=$#_hx_ed_from orig_len=$#BUFFER
   (( n == 0 )) && return 0
 
-  if (( do_split )) && zle 2>/dev/null; then
-    _hx_undo_save
-    zle .split-undo
+  if (( do_split && ! _hx_tx_active )); then
+    _hx_undo_begin
   fi
 
   local -i k f t tc
@@ -412,4 +440,5 @@ _hx_apply_edits() {
     _hx_ed_new_to[$k]=$nt
     (( delta += new_len - old_len ))
   done
+  return 0
 }

@@ -92,11 +92,12 @@ _test_dump() {
   } > ${(q)tmpdir}/state.txt
 }
 zle -N _test_dump
-bindkey -M viins        '^_' _test_dump
-bindkey -M hx-normal    '^_' _test_dump
-bindkey -M hx-select    '^_' _test_dump
+bindkey -M viins         '^_' _test_dump
+bindkey -M hx-normal     '^_' _test_dump
+bindkey -M hx-select     '^_' _test_dump
+bindkey -M hx-insert-mc  '^_' _test_dump
 bindkey -M hx-minibuffer '^_' _test_dump
-bindkey -M vicmd        '^_' _test_dump
+bindkey -M vicmd         '^_' _test_dump
 EOF
 
 zpty -b hxtest "ZDOTDIR=${(q)tmpdir} TERM=xterm-256color zsh -i"
@@ -151,11 +152,12 @@ local tail_after_block=${esc_out##*$'\e[2 q'}
   && (( _t_pass += 1 )) \
   || { (( _t_fail += 1 )); print -ru2 -- "FAIL [Ghostty did not clobber block cursor]"; }
 
-# 2. EOL cursor (CURSOR == $#BUFFER) works in hx-normal without vicmd clamping
-zpty -w -n hxtest "l"
+# 2. EOL cursor (CURSOR == $#BUFFER) works in hx-normal (stock Helix Esc stays at virtual EOL)
+assert_eq "Esc lands on virtual EOL (10)" "10" "${ST[CURSOR]-}"
+zpty -w -n hxtest "hl"
 drain 0.15
 read_state
-assert_eq "CURSOR reaches virtual EOL (10)" "10" "${ST[CURSOR]-}"
+assert_eq "h then l returns to virtual EOL (10)" "10" "${ST[CURSOR]-}"
 
 # 3. Select mode (v) sets underline cursor and layers memo=zsh-helix after syntax-highlighting
 zpty -w -n hxtest "ghvw"
@@ -410,7 +412,7 @@ read_state
 assert_eq "gw multiline jumps to line 2 word three" "8|13|1" "${ST[SELS]-}"
 assert_eq "gw multiline preserves buffer verbatim" 'one two\nthree four' "${ST[BUFFER]-}"
 
-# 30-word buffer: Esc lands on w30 (skipped), so 29 words remain and w01 gets bc.
+# 13b. 30-word buffer: stock Helix Esc lands at virtual EOL (119), so all 30 words get labels and w01 gets bd.
 zpty -w -n hxtest $'\C-c'
 drain 0.3
 local -a w30_pty=()
@@ -420,7 +422,7 @@ for (( pi = 1; pi <= 30; pi++ )); do
 done
 zpty -w -n hxtest "${(j: :)w30_pty}"
 drain 0.25
-zpty -w -n hxtest $'\e'"gwbc"
+zpty -w -n hxtest $'\e'"gwbd"
 drain 0.25
 read_state
 assert_eq "gw 30-word b* jump selects w01" "0|3|1" "${ST[SELS]-}"
@@ -435,6 +437,212 @@ drain 0.25
 read_state
 assert_eq "gw with active autosuggestion selects first" "5|10|1" "${ST[SELS]-}"
 assert_eq "gw with active autosuggestion preserves buffer" "echo first" "${ST[BUFFER]-}"
+
+# 14. Exact reported reproduction: chickennugget<Ctrl+Enter>zellij<Esc>BykeRu
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "chickennugget"$'\e[13;5u'"zellij"$'\e'
+drain 0.2
+zpty -w -n hxtest "BykeR"
+drain 0.2
+r_out=$REPLY
+read_state
+assert_eq "BykeR replaces chickennugget with zellij" 'zellij\nzellij' "${ST[BUFFER]-}"
+assert_eq "BykeR selects zellij" "0|6|1" "${ST[SELS]-}"
+[[ $r_out != *$'\a'* ]] \
+  && (( _t_pass += 1 )) \
+  || { (( _t_fail += 1 )); print -ru2 -- "FAIL [BykeR emitted ^G bell]"; }
+
+zpty -w -n hxtest "u"
+drain 0.2
+read_state
+assert_eq "BykeRu restores chickennugget buffer" 'chickennugget\nzellij' "${ST[BUFFER]-}"
+assert_eq "BykeRu restores full chickennugget selection" "0|13|1" "${ST[SELS]-}"
+assert_eq "BykeRu restores CURSOR on t" "12" "${ST[CURSOR]-}"
+assert_contains "BykeRu highlights full chickennugget span" "0 13 bg=#2d4f67 memo=zsh-helix" "${ST[HL]-}"
+
+zpty -w -n hxtest "U"
+drain 0.2
+read_state
+assert_eq "BykeRuU redoes zellij buffer" 'zellij\nzellij' "${ST[BUFFER]-}"
+assert_eq "BykeRuU restores zellij selection" "0|6|1" "${ST[SELS]-}"
+
+zpty -w -n hxtest "2u"
+drain 0.2
+u2_out=$REPLY
+read_state
+assert_eq "2u undoes back to empty prompt" "" "${ST[BUFFER]-}"
+[[ $u2_out != *$'\a'* ]] \
+  && (( _t_pass += 1 )) \
+  || { (( _t_fail += 1 )); print -ru2 -- "FAIL [2u count digit emitted ^G bell]"; }
+
+# 15. Strict stock Helix Insert-mode exit (i, i+Right+Left, i+Delete, a, a+BS past anchor, a at EOL)
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "echo hello world"$'\e'"gh5lmiwiXY"$'\e'
+drain 0.25
+read_state
+assert_eq "live i + XY + Esc buffer" "echo XYhello world" "${ST[BUFFER]-}"
+assert_eq "live i + XY + Esc preserves backward hello" "12|7|1" "${ST[SELS]-}"
+
+zpty -w -n hxtest "i"$'\e[C'$'\e[D'$'\e'
+drain 0.25
+read_state
+assert_eq "live i + Right + Left + Esc collapses to h" "7|8|1" "${ST[SELS]-}"
+
+zpty -w -n hxtest "miwi"$'\e[3~'$'\e'
+drain 0.25
+read_state
+assert_eq "live i + Delete + Esc shrinks XYhello to Yhello" "11|5|1" "${ST[SELS]-}"
+
+zpty -w -n hxtest "aXY"$'\e'
+drain 0.25
+read_state
+assert_eq "live a + XY + Esc selects YhelloXY" "5|13|1" "${ST[SELS]-}"
+
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "ab cd"$'\e'"hmiwa"$'\x7f\x7f\x7f'" xy"$'\e'
+drain 0.25
+read_state
+assert_eq "live a + BS past anchor + type + Esc stays at virtual EOL" "5|6|1" "${ST[SELS]-}"
+
+zpty -w -n hxtest "aZZ"$'\e'
+drain 0.25
+read_state
+assert_eq "live a at virtual EOL + ZZ + Esc stays at virtual EOL" "7|8|1" "${ST[SELS]-}"
+
+# 16. Select-mode exit consistency (v ~ / v > / v ms" exit; v r <Esc> / v md( miss stay)
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "echo foo"$'\e'"ghvl~"
+drain 0.2
+read_state
+assert_eq "v + ~ exits Select mode" "hx-normal" "${ST[KEYMAP]-}"
+assert_eq "v + ~ toggled case" "ECho foo" "${ST[BUFFER]-}"
+
+zpty -w -n hxtest "vlr"$'\e'
+drain 0.2
+read_state
+assert_eq "v + r + Esc stays in hx-select" "hx-select" "${ST[KEYMAP]-}"
+
+zpty -w -n hxtest "md("
+drain 0.2
+read_state
+assert_eq "v + md( miss stays in hx-select" "hx-select" "${ST[KEYMAP]-}"
+
+zpty -w -n hxtest "ms\""
+drain 0.2
+read_state
+assert_eq "v + ms\" exits to hx-normal" "hx-normal" "${ST[KEYMAP]-}"
+
+# 17. Bracketed paste in hx-normal, hx-select, hx-insert-mc, and hx-minibuffer
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "ab cd"$'\e'"ghmiw"$'\e[200~ZZ\rYY\e[201~'
+drain 0.25
+read_state
+assert_eq "Normal bracketed paste normalizes CR and pastes before" 'ZZ\nYYab cd' "${ST[BUFFER]-}"
+assert_eq "Normal bracketed paste selects pasted text" "0|5|1" "${ST[SELS]-}"
+
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "abcdef"$'\e'"ghv2l"$'\e[200~ZZ\e[201~'
+drain 0.25
+read_state
+assert_eq "Select bracketed paste inserts before cursor" "abZZcdef" "${ST[BUFFER]-}"
+assert_eq "Select bracketed paste extends selection" "0|5|1" "${ST[SELS]-}"
+assert_eq "Select bracketed paste exits to hx-normal" "hx-normal" "${ST[KEYMAP]-}"
+
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "foo bar foo"$'\e'"%s"$'\e[200~foo\e[201~'$'\r'"c"$'\e[200~HI\e[201~'$'\e'
+drain 0.35
+read_state
+assert_eq "Minibuffer + Insert-MC bracketed paste work end-to-end" "HI bar HI" "${ST[BUFFER]-}"
+
+# 18. Chained multi-cursor undo/redo (checking SELS + BUFFER) and smart-case s + K live preview
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "FOO bar foo"$'\e'"%sfoo"$'\r'"cAA"$'\e'"iBB"$'\e'
+drain 0.35
+read_state
+assert_eq "smart-case s + chained mc edits buf" "AABB bar AABB" "${ST[BUFFER]-}"
+zpty -w -n hxtest "u"
+drain 0.2
+read_state
+assert_eq "chained mc undo 1 restores AA" "AA bar AA" "${ST[BUFFER]-}"
+assert_eq "chained mc undo 1 restores cursors" "2 9|3 10|1" "${ST[SELS]-}"
+zpty -w -n hxtest "u"
+drain 0.2
+read_state
+assert_eq "chained mc undo 2 restores FOO bar foo" "FOO bar foo" "${ST[BUFFER]-}"
+assert_eq "chained mc undo 2 restores both smart-case matches" "0 8|3 11|1" "${ST[SELS]-}"
+
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "alpha"$'\e[13;5u'"beta"$'\e[13;5u'"gamma"$'\e'"%"$'\es'$'\e;'"Kta"
+drain 0.3
+read_state
+assert_eq "K live preview inside minibuffer" "hx-minibuffer" "${ST[KEYMAP]-}"
+assert_contains "K live preview highlights backward kept beta" "P6 10 bg=#2d4f67 memo=zsh-helix" "${ST[HL]-}"
+zpty -w -n hxtest $'\r'
+drain 0.2
+read_state
+assert_eq "K Enter keeps backward beta" "10|6|1" "${ST[SELS]-}"
+
+# 19. C1: Up/Down/PageUp inside hx-insert-mc and hx-minibuffer do not leak ^[ into Normal mode
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "foo bar foo"$'\e'"%sfoo"$'\r'"i"
+drain 0.2
+zpty -w -n hxtest $'\e[A'$'\e[5~'
+drain 0.2
+mc_nav_out=$REPLY
+read_state
+assert_eq "Up+PgUp in hx-insert-mc stays in hx-insert-mc" "hx-insert-mc" "${ST[KEYMAP]-}"
+assert_eq "Up+PgUp in hx-insert-mc preserves buffer" "foo bar foo" "${ST[BUFFER]-}"
+[[ $mc_nav_out != *$'\a'* ]] \
+  && (( _t_pass += 1 )) \
+  || { (( _t_fail += 1 )); print -ru2 -- "FAIL [Up+PgUp in hx-insert-mc emitted ^G]"; }
+zpty -w -n hxtest $'\e'
+drain 0.15
+
+zpty -w -n hxtest "%sfoo"$'\e[A'$'\e[5~'
+drain 0.2
+mb_nav_out=$REPLY
+read_state
+assert_eq "Up+PgUp in hx-minibuffer stays in hx-minibuffer" "hx-minibuffer" "${ST[KEYMAP]-}"
+[[ $mb_nav_out != *$'\a'* ]] \
+  && (( _t_pass += 1 )) \
+  || { (( _t_fail += 1 )); print -ru2 -- "FAIL [Up+PgUp in hx-minibuffer emitted ^G]"; }
+zpty -w -n hxtest $'\e'
+drain 0.15
+
+# 20. E1: Live single-cursor a + Delete + Esc preserves selection
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "echo hello world"$'\e'"gh5lmiwa"$'\e[3~'$'\e'
+drain 0.25
+read_state
+assert_eq "live a + Delete + Esc buffer" "echo helloworld" "${ST[BUFFER]-}"
+assert_eq "live a + Delete + Esc keeps hello selected" "5|10|1" "${ST[SELS]-}"
+
+# 21. M4: viins Up history recall + Esc + u does not wipe recalled command
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest $'\e[A'$'\e'"u"
+drain 0.25
+read_state
+assert_eq "viins Up recall + Esc + u preserves recalled history line" "echo last alpha" "${ST[BUFFER]-}"
+
+# 22. Minibuffer s after u preserves redo stack for U
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "alpha beta"$'\e'"ghmiwdu%sbeta"$'\r'"U"
+drain 0.35
+read_state
+assert_eq "u -> s minibuffer -> U still redoes d" " beta" "${ST[BUFFER]-}"
 
 zpty -d hxtest
 
