@@ -5,7 +5,7 @@
   fetchpatch,
   cmake,
 }:
-stdenv.mkDerivation {
+stdenv.mkDerivation (_: {
   pname = "crabnet";
   version = "0-unstable-2020-01-19";
 
@@ -44,4 +44,4 @@ stdenv.mkDerivation {
     maintainers = with lib.maintainers; [sirius902];
     platforms = lib.platforms.linux;
   };
-}
+})
