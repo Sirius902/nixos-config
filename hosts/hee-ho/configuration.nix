@@ -43,10 +43,6 @@
     extraSetFlags = ["--advertise-exit-node" "--advertise-routes=192.168.1.0/24"];
   };
 
-  # Keep the OOM-killer off the remote-access path under memory pressure (sshd is
-  # already -1000; the microVMs carry positive OOM scores so they are sacrificed first).
-  systemd.services.tailscaled.serviceConfig.OOMScoreAdjust = -900;
-
   environment.systemPackages = [
     config.my.jdk
   ];

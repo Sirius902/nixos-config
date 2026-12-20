@@ -5,7 +5,6 @@
 }: {
   imports = [
     inputs.home-manager.darwinModules.default
-    ../tmux.nix
   ];
 
   home-manager = {

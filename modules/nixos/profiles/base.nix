@@ -10,7 +10,6 @@
     inputs.secrets.nixosModules.default
     inputs.home-manager.nixosModules.default
     ../kernel.nix
-    ../../tmux.nix
     ../openssh.nix
     ../zfs.nix
     ../memory.nix
@@ -51,18 +50,26 @@
   # Must be enabled due to https://github.com/tailscale/tailscale/issues/4254.
   services.resolved.enable = lib.mkIf config.services.tailscale.enable true;
 
+  # Keep the OOM-killer off the remote-access path under memory pressure (sshd
+  # is already -1000).
+  systemd.services.tailscaled.serviceConfig = lib.mkIf config.services.tailscale.enable {
+    OOMScoreAdjust = -900;
+  };
+
   networking.networkmanager.enable = true;
 
   time.timeZone = "America/Los_Angeles";
 
   i18n.defaultLocale = "en_US.UTF-8";
 
-  documentation.dev.enable = true;
-
   programs.git.enable = true;
   programs.nh.enable = true;
   environment.systemPackages = [
-    pkgs.fastfetch
+    (
+      if config.my.desktop.enable or false
+      then pkgs.fastfetch
+      else pkgs.fastfetch-unwrapped
+    )
     pkgs.file
     pkgs.fzf
     pkgs.ghostty.terminfo
