@@ -9,6 +9,8 @@ write callback's buffer const. This ports OpenMW's change
 hunks don't apply to 0.47, while using av_channel_layout_copy/uninit/compare
 and checking AVChannelOrder so custom or unspecified layouts are handled
 without leaking, double-freeing, or reading the wrong union member.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  apps/openmw/mwsound/ffmpeg_decoder.cpp    | 158 ++++++++++++++++++----
  apps/openmw/mwsound/ffmpeg_decoder.hpp    |  11 ++

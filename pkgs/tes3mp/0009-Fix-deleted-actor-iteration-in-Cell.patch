@@ -11,6 +11,8 @@ crash when deleting the last actor in the map). It also gated isDeleted()
 behind isEnabled(), updateDedicated() never pruned deleted DedicatedActors, and
 uninitializeDedicatedActors(ActorList&) threw std::out_of_range via .at() for
 actors skipped during initialization.
+
+Assisted-by: Antigravity (Gemini 4 Neon)
 ---
  apps/openmw/mwmp/Cell.cpp | 57 ++++++++++++++++++++++++++-------------
  1 file changed, 38 insertions(+), 19 deletions(-)

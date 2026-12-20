@@ -7,6 +7,8 @@ Settings the server enforced were saved to settings.cfg on quit,
 replacing the player's own values for good. Put back what the player had
 before the server enforced each one, unless they changed it during the
 session.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  apps/openmw/engine.cpp                        | 10 ++++
  apps/openmw/mwmp/Main.cpp                     | 50 +++++++++++++++++++

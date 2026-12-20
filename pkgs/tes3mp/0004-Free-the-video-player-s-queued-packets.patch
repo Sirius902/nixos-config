@@ -9,6 +9,8 @@ and clear() free each list node but not the packet it owns, and the video and
 parse threads only unref theirs. get() also moved out of the shared flush
 packet, emptying it for the other queue, and PacketListFree freed the address
 of its own parameter.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  extern/osg-ffmpeg-videoplayer/videostate.cpp | 25 +++++++++++++-------
  1 file changed, 16 insertions(+), 9 deletions(-)

@@ -11,6 +11,8 @@ the size the window already has.
 
 Compare against the output size instead, and resize only when the
 window doesn't match it.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  src/app/main.cpp | 6 +++---
  1 file changed, 3 insertions(+), 3 deletions(-)

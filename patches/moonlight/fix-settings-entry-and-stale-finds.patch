@@ -14,6 +14,8 @@ the runtime as numbers, and match the new form in moonbase's filter bar.
 Also update finds Discord rewrote: the Notice colors lost PLAYSTATION, the
 forum sort menu's class hash changed, and noHideToken's hideToken export
 and devtools callback guard took new shapes.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  .../ui/extensions/filterBar.tsx               |  2 +-
  .../core-extensions/src/noHideToken/index.ts  | 10 +++++-----

@@ -5,6 +5,8 @@ Subject: [PATCH 2/2] Include <algorithm> in filesystemarchive.cpp
 
 It calls std::transform but relied on another header to include
 <algorithm>, which no longer happens with GCC 14.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  components/vfs/filesystemarchive.cpp | 2 ++
  1 file changed, 2 insertions(+)

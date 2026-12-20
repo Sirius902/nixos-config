@@ -14,6 +14,8 @@ middle of a 2560x1440 screen.
 Resize in every layout again, keeping the guard against a zero size
 from before 378a3b6: msg_read_thread publishes new_frame before it
 stores the output size.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  src/app/main.cpp | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)

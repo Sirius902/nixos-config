@@ -7,6 +7,8 @@ GCC 9 and later reject the cast in a constant expression, so none of the
 server's script function tables compile
 (https://github.com/TES3MP/TES3MP/issues/552). Without it, converting a
 function pointer to void* still needs -fpermissive.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  apps/openmw-mp/Script/Types.hpp | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

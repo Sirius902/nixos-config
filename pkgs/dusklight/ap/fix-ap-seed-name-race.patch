@@ -3,6 +3,8 @@ From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
 Date: Sun, 2 Aug 2026 15:46:48 -0700
 Subject: [PATCH] fix seed name race on archipelago connect, clear stale
  session state on reconnect
+
+Assisted-by: Claude Code (Claude Fable 5)
 ---
  src/dusk/archipelago/archipelago_context.cpp | 46 +++++++++++++++++---
  1 file changed, 40 insertions(+), 6 deletions(-)

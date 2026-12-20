@@ -9,6 +9,8 @@ therefore makes two archives built from identical inputs differ, which
 breaks reproducible builds. Read and strictly validate SOURCE_DATE_EPOCH per
 the Reproducible Builds spec when it is set, and fall back to the current
 time when it is not.
+
+Assisted-by: Claude Code (Claude Opus 5)
 ---
  src/resource/Archive.cpp | 29 ++++++++++++++++++++++++++---
  1 file changed, 26 insertions(+), 3 deletions(-)

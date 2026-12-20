@@ -7,6 +7,8 @@ Only the Windows return-focus code uses SDL_SysWMinfo, yet the include
 is unconditional. On Linux SDL_syswm.h pulls in Xlib, whose None macro
 breaks the None enumerators in emulatorConfig.h and BitArray::None() in
 bitArray.h, both included after it. Guard it the way swapchain.cpp does.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  src/graphics/presentation/window/window.cpp | 2 ++
  1 file changed, 2 insertions(+)

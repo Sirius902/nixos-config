@@ -11,6 +11,8 @@ up subtracting a pointer into str_'s object from one into the checker's,
 which is not a constant expression, and every FMT_STRING in the bundled
 fmt fails to compile. Build the checker from str_ so both pointers name
 the same object.
+
+Assisted-by: Claude Code (Claude Opus 5)
 ---
  extern/spdlog/include/spdlog/fmt/bundled/core.h | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

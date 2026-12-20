@@ -10,6 +10,8 @@ adjustAudioSettings() rewrite only the output layout's mask, so a quad, 5.1 or
 the layout, and the movie played without sound. Use av_channel_layout_copy,
 av_channel_layout_uninit, av_channel_layout_compare, and AVChannelOrder checks,
 adjust a plain mask, and rebuild the output layout from it.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  extern/osg-ffmpeg-videoplayer/audiodecoder.cpp | 46 +++++++++++++++++---
  1 file changed, 39 insertions(+), 7 deletions(-)

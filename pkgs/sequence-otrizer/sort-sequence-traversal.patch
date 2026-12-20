@@ -10,6 +10,8 @@ out in the archive, and where two sequence folders carry the same name it
 picks which of the two is kept, since the archive rejects the second add
 of a name. Sort both levels so the same sequence folder always packs to
 the same OTR.
+
+Assisted-by: Claude Code (Claude Opus 5)
 ---
  main.cpp | 22 +++++++++++++++++-----
  1 file changed, 17 insertions(+), 5 deletions(-)

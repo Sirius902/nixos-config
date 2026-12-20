@@ -12,6 +12,8 @@ cached web chunk can register before a freshly fetched fast-connect
 chunk, whose trimmed copy of the history module, without
 createBrowserHistory, then replaces web's. Routing/Utils calls it at
 startup, and the client is left on a gray screen.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  packages/web-preload/src/index.ts | 2 ++
  1 file changed, 2 insertions(+)

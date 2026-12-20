@@ -7,6 +7,8 @@ Qt 5 is end of life. This follows OpenMW's port
 (https://gitlab.com/OpenMW/openmw/-/merge_requests/2332), whose diffs don't
 apply to 0.47, without Core5Compat: the wizard now converts Morrowind.ini's
 code page with the engine's own encoder instead of QTextCodec.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  CMakeLists.txt                                |  5 +-
  apps/browser/CMakeLists.txt                   | 10 +--

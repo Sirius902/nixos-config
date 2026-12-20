@@ -10,6 +10,8 @@ Backports two OpenMW fixes into TES3MP's OpenMW 0.47 base:
 2. Clear ContainerStore::setContListener(nullptr) for all actors (not only
    NPCs) in Objects::removeCell(), avoiding dangling CreatureAnimation*
    pointers on unloaded creatures.
+
+Assisted-by: Antigravity (Gemini 4 Neon)
 ---
  apps/openmw/mwrender/objects.cpp | 11 ++++++-----
  1 file changed, 6 insertions(+), 5 deletions(-)

@@ -7,6 +7,8 @@ The engine saves every user setting to settings.cfg on quit, so loading
 tes3mp-client.cfg as user settings copied it there, and the next start
 failed with a duplicate setting. Layer it over tes3mp-client-default.cfg
 instead, warning about keys that file lacks.
+
+Assisted-by: Claude Code (Claude Opus 5.5)
 ---
  apps/openmw/mwmp/Main.cpp | 20 +++++++++++++++++++-
  1 file changed, 19 insertions(+), 1 deletion(-)
