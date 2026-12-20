@@ -18,6 +18,8 @@
   gamecube-loader = pkgs.callPackage ./ghidra-extensions/gamecube-loader/package.nix {};
   xex-loader-wv = pkgs.callPackage ./ghidra-extensions/xex-loader-wv/package.nix {};
 
+  keymapp = pkgs.callPackage ./keymapp/package.nix {};
+
   kh-melon-mix = pkgs.callPackage ./kh-melon-mix/package.nix {};
 
   kytyps5 = pkgs.callPackage ./kytyps5/package.nix {};
