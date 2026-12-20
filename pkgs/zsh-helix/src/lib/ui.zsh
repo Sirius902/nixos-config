@@ -410,6 +410,13 @@ _hx_w_goto_first()    { emulate -L zsh; local -i e=0; [[ $_hx_mode == select ]] 
 _hx_w_goto_last()     { emulate -L zsh; local -i e=0; [[ $_hx_mode == select ]] && e=1; _hx_goto_last_line $e; _hx_finish_prefix; }
 _hx_w_goto_down()     { emulate -L zsh; local -i e=0; [[ $_hx_mode == select ]] && e=1; _hx_motion_vertical 1 $e 0; _hx_finish_prefix; }
 _hx_w_goto_up()       { emulate -L zsh; local -i e=0; [[ $_hx_mode == select ]] && e=1; _hx_motion_vertical -1 $e 0; _hx_finish_prefix; }
+_hx_w_goto_word() {
+  emulate -L zsh
+  local -i e=0
+  [[ $_hx_mode == select ]] && e=1
+  _hx_goto_word $e
+  [[ $KEYMAP == hx-goto ]] && _hx_finish_prefix
+}
 
 # Match / textobject / surround widgets.
 _hx_w_match_bracket()  { emulate -L zsh; local -i e=0; [[ $_hx_mode == select ]] && e=1; _hx_match_bracket $e; _hx_finish_prefix; }
@@ -542,6 +549,7 @@ _hx_init() {
     hx-goto-last        _hx_w_goto_last
     hx-goto-down        _hx_w_goto_down
     hx-goto-up          _hx_w_goto_up
+    hx-goto-word        _hx_w_goto_word
     hx-match-bracket    _hx_w_match_bracket
     hx-textobj-inner    _hx_w_textobj_inner
     hx-textobj-around   _hx_w_textobj_around
@@ -803,6 +811,7 @@ _hx_init() {
   bindkey -M hx-goto 'e' hx-goto-last
   bindkey -M hx-goto 'j' hx-goto-down
   bindkey -M hx-goto 'k' hx-goto-up
+  bindkey -M hx-goto 'w' hx-goto-word
 
   bindkey -M hx-match 'm' hx-match-bracket
   bindkey -M hx-match 'i' hx-prefix-min

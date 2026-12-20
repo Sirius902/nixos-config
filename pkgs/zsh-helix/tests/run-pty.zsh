@@ -76,6 +76,7 @@ ZSH_HIGHLIGHT_HIGHLIGHTERS=(main)
 ZSH_HELIX_STYLE_SELECTION='bg=#2d4f67'
 ZSH_HELIX_STYLE_PRIMARY_SELECTION='bg=#2d4f67'
 ZSH_HELIX_STYLE_SECONDARY_CURSOR='fg=#223249,bg=#7aa89f'
+ZSH_HELIX_STYLE_JUMP_LABEL='fg=#ff5d62,bold'
 source ${(q)plugin_dir}/zsh-helix.plugin.zsh
 
 # Inspection widget writing live ZLE state into a scratch file for exact assertions.
@@ -315,6 +316,125 @@ zpty -w -n hxtest "d"
 drain 0.2
 read_state
 assert_eq "t<Enter> then d deletes to end of line" "echo" "${ST[BUFFER]-}"
+
+# 13. gw (goto_word): Normal full-word select, Kanagawa ANSI render, Select fwd/bwd, multiline,
+#     30-word b* jump, immediate invalid-key/Esc cancel, 0-word exit, undo/redo, autosuggestions.
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "alpha beta gamma delta"
+drain 0.15
+zpty -w -n hxtest $'\e'"gh"
+drain 0.15
+zpty -w -n hxtest "gw"
+drain 0.2
+gw_out=$REPLY
+# Labels aa/ab/ac rendered in Kanagawa peachRed (#ff5d62 = 255;93;98) + bold
+assert_contains "gw renders truecolor jump label" $'\e[38;2;255;93;98m' "$gw_out"
+# Complete label ab -> gamma [11, 16)
+zpty -w -n hxtest "ab"
+drain 0.2
+read_state
+assert_eq "gw normal selects full target word gamma" "11|16|1" "${ST[SELS]-}"
+assert_eq "gw normal returns to hx-normal" "hx-normal" "${ST[KEYMAP]-}"
+assert_eq "gw restores original buffer cleanly" "alpha beta gamma delta" "${ST[BUFFER]-}"
+zpty -w -n hxtest "d"
+drain 0.2
+read_state
+assert_eq "gw normal then d deletes exact word" "alpha beta  delta" "${ST[BUFFER]-}"
+
+# Undo/redo preservation across gw: u restores gamma, gw jumps to beta, U still redoes d!
+zpty -w -n hxtest "u"
+drain 0.2
+read_state
+assert_eq "u restores buffer before gw redo check" "alpha beta gamma delta" "${ST[BUFFER]-}"
+zpty -w -n hxtest "ghgwaa"
+drain 0.25
+read_state
+assert_eq "gw jump after undo selects beta" "6|10|1" "${ST[SELS]-}"
+zpty -w -n hxtest "U"
+drain 0.2
+read_state
+assert_eq "U after gw still redoes prior edit" "alpha beta  delta" "${ST[BUFFER]-}"
+
+# Select mode forward & backward gw stays in hx-select
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "alpha beta gamma delta"
+drain 0.15
+zpty -w -n hxtest $'\e'"ghvgwab"
+drain 0.25
+read_state
+assert_eq "gw select forward extends to end of gamma" "0|16|1" "${ST[SELS]-}"
+assert_eq "gw select forward stays in hx-select" "hx-select" "${ST[KEYMAP]-}"
+zpty -w -n hxtest $'\e'"glvgwab"
+drain 0.25
+read_state
+assert_eq "gw select backward extends to start of beta" "22|6|1" "${ST[SELS]-}"
+assert_eq "gw select backward stays in hx-select" "hx-select" "${ST[KEYMAP]-}"
+
+# Invalid 1st char cancels immediately so following d deletes char at cursor; invalid 2nd & Esc also cancel cleanly
+zpty -w -n hxtest $'\e'"ghgwzd"
+drain 0.25
+read_state
+assert_eq "gw invalid 1st char cancels immediately" "lpha beta gamma delta" "${ST[BUFFER]-}"
+assert_eq "gw invalid 1st char returns to hx-normal" "hx-normal" "${ST[KEYMAP]-}"
+zpty -w -n hxtest "ugwaz"
+drain 0.25
+read_state
+assert_eq "gw invalid 2nd char cancels without moving" "0|1|1" "${ST[SELS]-}"
+assert_eq "gw invalid 2nd char preserves buffer" "alpha beta gamma delta" "${ST[BUFFER]-}"
+zpty -w -n hxtest "gwa"$'\e'
+drain 0.2
+read_state
+assert_eq "gw Esc after 1st char cancels cleanly" "hx-normal" "${ST[KEYMAP]-}"
+assert_eq "gw Esc preserves cursor" "0" "${ST[CURSOR]-}"
+
+# 0 jumpable words exits immediately without blocking
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "a b c"
+drain 0.15
+zpty -w -n hxtest $'\e'"ghgwd"
+drain 0.25
+read_state
+assert_eq "gw with 0 valid words exits immediately" " b c" "${ST[BUFFER]-}"
+
+# Multiline buffer gw jumps across lines
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "one two"$'\e[27;2;13~'"three four"
+drain 0.2
+zpty -w -n hxtest $'\e'"gggwab"
+drain 0.25
+read_state
+assert_eq "gw multiline jumps to line 2 word three" "8|13|1" "${ST[SELS]-}"
+assert_eq "gw multiline preserves buffer verbatim" 'one two\nthree four' "${ST[BUFFER]-}"
+
+# 30-word buffer: Esc lands on w30 (skipped), so 29 words remain and w01 gets bc.
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+local -a w30_pty=()
+local -i pi
+for (( pi = 1; pi <= 30; pi++ )); do
+  w30_pty+=("w${(l:2::0:)pi}")
+done
+zpty -w -n hxtest "${(j: :)w30_pty}"
+drain 0.25
+zpty -w -n hxtest $'\e'"gwbc"
+drain 0.25
+read_state
+assert_eq "gw 30-word b* jump selects w01" "0|3|1" "${ST[SELS]-}"
+
+# Active zsh-autosuggestions ghost text does not corrupt gw or buffer
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "echo first"
+drain 0.25
+zpty -w -n hxtest $'\e'"ghgwaa"
+drain 0.25
+read_state
+assert_eq "gw with active autosuggestion selects first" "5|10|1" "${ST[SELS]-}"
+assert_eq "gw with active autosuggestion preserves buffer" "echo first" "${ST[BUFFER]-}"
 
 zpty -d hxtest
 

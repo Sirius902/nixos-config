@@ -50,6 +50,13 @@ typeset -ga _hx_mb_base_hl=()
 typeset -ga _hx_match_anc=()
 typeset -ga _hx_match_hed=()
 
+# Jump-label (gw) working state shared between pure helpers and _hx_goto_word.
+typeset -ga _hx_gw_starts=()
+typeset -ga _hx_gw_ends=()
+typeset -ga _hx_gw_labels=()
+typeset -g  _hx_gw_overlay_buf=''
+typeset -ga _hx_gw_overlay_hl=()
+
 # Return the effective numeric count (defaults to 1) and reset accumulator.
 _hx_take_count() {
   emulate -L zsh

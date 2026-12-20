@@ -678,3 +678,200 @@ _hx_goto_last_line() {
   done
   _hx_normalize
 }
+
+# Scan BUFFER for 2+-char [[:alnum:]_] words (excluding the word under the primary cursor),
+# rank by proximity to primary cursor (ties prefer forward), and assign 2-char jump labels.
+_hx_gw_prepare() {
+  emulate -L zsh
+  _hx_gw_starts=()
+  _hx_gw_ends=()
+  _hx_gw_labels=()
+
+  local raw_alpha=${ZSH_HELIX_JUMP_LABEL_ALPHABET:-abcdefghijklmnopqrstuvwxyz}
+  local alpha='' ch
+  local -i i n_raw=$#raw_alpha
+  for (( i = 1; i <= n_raw; i++ )); do
+    ch=${raw_alpha[$i]}
+    [[ $alpha == *"$ch"* ]] || alpha+=$ch
+  done
+  [[ -z $alpha ]] && alpha='abcdefghijklmnopqrstuvwxyz'
+  local -i n_alpha=$#alpha
+
+  local -i len=$#BUFFER p=0 w_start w_end pri_cur
+  _hx_cursor_of ${_hx_anc[$_hx_pri]} ${_hx_hed[$_hx_pri]}
+  pri_cur=$REPLY
+
+  while (( p < len )); do
+    if [[ ${BUFFER[$(( p + 1 ))]} == [[:alnum:]_] ]]; then
+      w_start=$p
+      (( p++ ))
+      while (( p < len )) && [[ ${BUFFER[$(( p + 1 ))]} == [[:alnum:]_] ]]; do
+        (( p++ ))
+      done
+      w_end=$p
+      if (( w_end - w_start >= 2 )) && ! (( w_start <= pri_cur && pri_cur < w_end )); then
+        _hx_gw_starts+=($w_start)
+        _hx_gw_ends+=($w_end)
+      fi
+    else
+      (( p++ ))
+    fi
+  done
+
+  local -i m=$#_hx_gw_starts
+  (( m == 0 )) && return 1
+
+  local -a order=()
+  local -i j key key_s key_d key_b cur_i cur_s cur_d cur_b
+  for (( i = 1; i <= m; i++ )); do
+    order[$i]=$i
+    _hx_gw_labels[$i]=''
+  done
+
+  for (( i = 2; i <= m; i++ )); do
+    key=${order[$i]}
+    key_s=${_hx_gw_starts[$key]}
+    key_d=$(( key_s >= pri_cur ? key_s - pri_cur : pri_cur - key_s ))
+    key_b=$(( key_s < pri_cur ? 1 : 0 ))
+    j=$(( i - 1 ))
+    while (( j >= 1 )); do
+      cur_i=${order[$j]}
+      cur_s=${_hx_gw_starts[$cur_i]}
+      cur_d=$(( cur_s >= pri_cur ? cur_s - pri_cur : pri_cur - cur_s ))
+      cur_b=$(( cur_s < pri_cur ? 1 : 0 ))
+      if (( cur_d > key_d || (cur_d == key_d && cur_b > key_b) )); then
+        order[$(( j + 1 ))]=$cur_i
+        (( j-- ))
+      else
+        break
+      fi
+    done
+    order[$(( j + 1 ))]=$key
+  done
+
+  local -i max_labels=$(( n_alpha * n_alpha ))
+  local -i limit=$(( m < max_labels ? m : max_labels ))
+  local -i r idx i1 i2
+  for (( r = 0; r < limit; r++ )); do
+    idx=${order[$(( r + 1 ))]}
+    i1=$(( r / n_alpha + 1 ))
+    i2=$(( r % n_alpha + 1 ))
+    _hx_gw_labels[$idx]="${alpha[$i1]}${alpha[$i2]}"
+  done
+  return 0
+}
+
+# Build length-preserving overlaid buffer and highlight spans for gw labels.
+_hx_gw_build_overlay() {
+  emulate -L zsh
+  local orig_buf=$1 label_style=$2
+  local -i len=$#orig_buf m=$#_hx_gw_starts i pos=0 s
+  local out='' lbl
+  _hx_gw_overlay_hl=()
+
+  for (( i = 1; i <= m; i++ )); do
+    lbl=${_hx_gw_labels[$i]}
+    [[ -n $lbl ]] || continue
+    s=${_hx_gw_starts[$i]}
+    (( s > pos )) && out+=${orig_buf[$(( pos + 1 )),$s]}
+    out+=$lbl
+    pos=$(( s + 2 ))
+    [[ -n $label_style ]] && _hx_gw_overlay_hl+=("$s $(( s + 2 )) ${label_style} memo=zsh-helix")
+  done
+  (( pos < len )) && out+=${orig_buf[$(( pos + 1 )),$len]}
+  _hx_gw_overlay_buf=$out
+}
+
+_hx_gw_has_prefix() {
+  emulate -L zsh
+  local c1=$1 lbl
+  local -i i m=$#_hx_gw_labels
+  for (( i = 1; i <= m; i++ )); do
+    lbl=${_hx_gw_labels[$i]}
+    [[ -n $lbl && ${lbl[1]} == "$c1" ]] && return 0
+  done
+  return 1
+}
+
+_hx_gw_lookup() {
+  emulate -L zsh
+  local target=$1
+  local -i i m=$#_hx_gw_labels
+  for (( i = 1; i <= m; i++ )); do
+    if [[ ${_hx_gw_labels[$i]} == "$target" ]]; then
+      REPLY=$i
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Apply a resolved gw target word [w_start, w_end): Normal selects the whole word,
+# Select extends primary anchor to word end (forward) or word start (backward).
+_hx_gw_apply_jump() {
+  emulate -L zsh
+  local -i w_start=$1 w_end=$2 extend=${3:-0} a_cell
+  _hx_count=0
+  _hx_sticky_cols=()
+  if (( extend )); then
+    _hx_anchor_cell_of ${_hx_anc[$_hx_pri]} ${_hx_hed[$_hx_pri]}
+    a_cell=$REPLY
+    if (( w_start >= a_cell )); then
+      _hx_anc=($a_cell)
+      _hx_hed=($w_end)
+    else
+      _hx_anc=($(( a_cell + 1 )))
+      _hx_hed=($w_start)
+    fi
+  else
+    _hx_anc=($w_start)
+    _hx_hed=($w_end)
+  fi
+  _hx_pri=1
+  _hx_normalize
+}
+
+# Interactive goto_word (gw) overlay in Normal and Select modes.
+_hx_goto_word() {
+  emulate -L zsh
+  local -i extend=${1:-0}
+  _hx_count=0
+  _hx_gw_prepare || return 0
+
+  local label_style=${ZSH_HELIX_STYLE_JUMP_LABEL:-bold,standout}
+  local orig_buf=$BUFFER
+  local -i orig_cursor=$CURSOR matched=0 target_start=0 target_end=0
+  local -a base_hl=("${region_highlight[@]}")
+
+  _hx_gw_build_overlay "$orig_buf" "$label_style"
+
+  # Shadow BUFFER/region_highlight locally so zle -R renders labels in-place
+  # without advancing UNDO_CHANGE_NO or re-triggering syntax highlighting.
+  () {
+    local +h BUFFER=$_hx_gw_overlay_buf
+    local +h CURSOR=$orig_cursor
+    local +h POSTDISPLAY=''
+    local +h -a region_highlight=("${base_hl[@]}" "${_hx_gw_overlay_hl[@]}")
+    zle -R
+
+    local c1='' c2=''
+    read -k 1 -r c1 || return 1
+    [[ $c1 == $'\e' || $c1 == $'\C-c' || $c1 == $'\C-g' ]] && return 1
+    _hx_gw_has_prefix "$c1" || return 1
+
+    read -k 1 -r c2 || return 1
+    [[ $c2 == $'\e' || $c2 == $'\C-c' || $c2 == $'\C-g' ]] && return 1
+
+    if _hx_gw_lookup "${c1}${c2}"; then
+      target_start=${_hx_gw_starts[$REPLY]}
+      target_end=${_hx_gw_ends[$REPLY]}
+      matched=1
+    fi
+  }
+
+  if (( matched )); then
+    _hx_gw_apply_jump $target_start $target_end $extend
+  else
+    CURSOR=$orig_cursor
+  fi
+}
