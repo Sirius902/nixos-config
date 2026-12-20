@@ -70,4 +70,6 @@
   xash-dedicated = (pkgs.callPackage ./xash3d-fwgs/package.nix {buildServer = true;}).overrideAttrs (prevAttrs: {
     passthru = removeAttrs (prevAttrs.passthru or {}) ["updateScript"];
   });
+
+  zsh-helix = pkgs.callPackage ./zsh-helix/package.nix {};
 }
