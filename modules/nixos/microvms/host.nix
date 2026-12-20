@@ -35,12 +35,9 @@
       "vm-${name}.service"
     ];
 
-  # systemd runs a stop job before a start job whenever the two units are
-  # ordered either way round. Ordering each unit of a VM after every unit of
-  # the partners whose names sort first therefore stops a whole partner, the
-  # passt holding the port included, before this VM's preflight runs, in
-  # whichever direction the switch goes; one direction per pair rules out
-  # ordering cycles.
+  # Order each VM's units after port-sharing partners whose names sort earlier:
+  # systemd always runs stop jobs before start jobs across ordered units,
+  # preventing port conflicts without creating ordering cycles.
   partnerOrder = name: lib.concatMap unitsOf (lib.filter (p: p < name) (partners name));
 
   sandbox = {
@@ -87,9 +84,8 @@
       RestrictNamespaces = true;
       RestrictAddressFamilies = ["AF_UNIX"];
       ProtectProc = "invisible";
-      # virtiofsd raises its own file limit to a million at startup,
-      # reading /proc/sys/fs/nr_open even when told not to (so no
-      # ProcSubset=pid); unprivileged, it can't, so it gets it here.
+      # virtiofsd reads /proc/sys/fs/nr_open (blocking ProcSubset=pid) and
+      # tries to raise RLIMIT_NOFILE to 1M unprivileged.
       LimitNOFILE = 1048576;
       UMask = "0077";
     };

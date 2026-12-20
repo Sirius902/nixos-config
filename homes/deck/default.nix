@@ -8,12 +8,8 @@
     ../../modules/home/helix.nix
     ../../modules/home/zellij
 
-    # Every `bin/` entry in the profile, not a list of games: what Steam's
-    # launcher does is fatal to any nixpkgs wrapper script, and nearly every
-    # package is one. Declaring `apply` transforms home-manager's own profile
-    # definition in place, so there is nothing here to keep in step with it.
-    # It is available only because home-manager's own declaration sets no
-    # `apply`, and an option takes at most one.
+    # Wrap every profile bin/ entry so Steam's runtime cannot break nixpkgs
+    # wrappers. Home Manager leaves home.path's `apply` unset.
     {options.home.path = lib.mkOption {apply = pkgs.wrapForSteam;};}
   ];
 
@@ -45,9 +41,7 @@
     };
   };
 
-  # Activation otherwise resolves `nix-env` from the ambient `PATH`, so the
-  # generation would depend on a Nix it does not carry, and could not update
-  # the one the next deploy runs.
+  # Bundle Nix inside the profile so activation does not rely on ambient PATH.
   nix.package = pkgs.nix;
 
   # SteamOS ships its own manpages and mime database, and nothing in a gamescope
@@ -56,9 +50,7 @@
   programs.man.enable = false;
   xdg.mime.enable = false;
 
-  # home-manager only feeds `LOCALE_ARCHIVE_2_27`, which nothing Steam launches
-  # reads, while `wrapForSteam` sets `LOCALE_ARCHIVE`. Naming the archive it
-  # already references keeps the generation from carrying a second one that no
-  # substituter has.
+  # Reuse the UTF-8 locale archive that wrapForSteam already references so the
+  # generation does not carry a second uncached archive.
   i18n.glibcLocales = pkgs.glibcLocalesUtf8;
 }

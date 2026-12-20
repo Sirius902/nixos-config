@@ -10,9 +10,8 @@
       # 2.4.4 fixed the capability checks, not the mode.
       users.groups.zfs-admin = {};
 
-      # static_node repeated deliberately: udevd's startup pass only honours perms on
-      # the same rule line, so without it any udevd restart — NixOS does one per
-      # rules change — restores 0666.
+      # Repeat static_node so udevd keeps 0660 across rule-change restarts;
+      # udevd's startup pass only applies perms on the same rule line.
       services.udev.extraRules = ''
         KERNEL=="zfs", OWNER:="root", GROUP:="zfs-admin", MODE:="0660", OPTIONS+="static_node=zfs"
       '';

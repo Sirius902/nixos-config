@@ -102,12 +102,9 @@ in {
     # libultraship's vendored nlohmann-json asks for cmake 3.1, below the 3.5
     # floor cmake 4 enforces.
     (lib.cmakeFeature "CMAKE_POLICY_VERSION_MINIMUM" "3.5")
-    # libultraship predates GCC 13 dropping the transitive <cstdint> include.
-    # JSON_HAS_THREE_WAY_COMPARISON=0 holds the vendored nlohmann-json 3.11.2 to
-    # its pre-C++20 comparison operators, the API this code was written against;
-    # the rewritten C++20 ones can't compare a std::string against a json until
-    # 3.11.3. Both go on CMAKE_CXX_FLAGS rather than NIX_CFLAGS_COMPILE so the
-    # vendored C sources aren't handed a C++ header.
+    # libultraship predates GCC 13 dropping transitive <cstdint>, and vendored
+    # nlohmann-json 3.11.2's C++20 three-way comparison breaks std::string vs
+    # json (fixed in 3.11.3). Set via CMAKE_CXX_FLAGS to avoid C sources.
     (lib.cmakeFeature "CMAKE_CXX_FLAGS" "-include cstdint -DJSON_HAS_THREE_WAY_COMPARISON=0")
   ];
 

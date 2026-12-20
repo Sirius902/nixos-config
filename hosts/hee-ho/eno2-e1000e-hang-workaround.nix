@@ -1,9 +1,7 @@
-# Mitigations for the Intel I219-V (e1000e) "Detected Hardware Unit Hang", which wedges
-# eno2, and with it the whole host, under a microVM's forwarded traffic. It's an unfixed
-# NIC bug (github.com/lxc/incus-os/issues/849 among many), triggered specifically by
-# KVM-guest virtio forwarding. Two layers: disable the offloads that trigger it, and a
-# watchdog to self-recover since the fix isn't guaranteed and the host is remote. Retire
-# this if the uplink moves to enp6s0 (a Realtek r8169 that doesn't have this bug).
+# Workaround for Intel I219-V (e1000e) "Detected Hardware Unit Hang" triggered
+# by KVM virtio forwarding (https://github.com/lxc/incus-os/issues/849).
+# Disables triggering TX offloads and runs a recovery watchdog.
+# TODO(Sirius902) Drop if hee-ho's uplink moves to enp6s0 (Realtek r8169).
 {
   config,
   lib,
@@ -85,10 +83,9 @@ in {
     }
   ];
 
-  # A hung TX engine looks like "gateway unreachable while the link is still up" — which
-  # a cable/router outage doesn't (the link drops), so that signature gates recovery:
-  # reset the NIC, and only reboot as a last resort (confirmed by the kernel's hang
-  # message and rate-limited, so a genuinely dead NIC can't reboot-loop).
+  # Gate recovery on "gateway unreachable while link is up" (hang signature,
+  # unlike cable/router outages where carrier drops): reset eno2 first, then
+  # rate-limited reboot only if the kernel logged a Hardware Unit Hang.
   systemd.services.eno2-hang-watchdog = {
     description = "Recover eno2 from an e1000e Hardware Unit Hang";
     serviceConfig = {

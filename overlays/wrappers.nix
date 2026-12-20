@@ -1,11 +1,7 @@
 final: _: {
-  # `wrapForSteam pkg` re-exports a package with every `bin/` entry relaunched
-  # through a fixed environment, so a Steam shortcut can point straight at it.
-  # A launched process inherits the Steam runtime's loader, glibc-internal,
-  # driver-discovery and toolkit-plugin variables, every one of them naming a
-  # foreign closure; and a non-NixOS host has no `/run/opengl-driver`, the path
-  # nixpkgs bakes into the GL and Vulkan dispatch libraries, leaving their
-  # driver lookups nowhere to land. See docs/steam-deck.md.
+  # Re-export `pkg` with every `bin/` entry wrapped in a clean Nix driver and
+  # loader environment for non-NixOS Steam launches (no `/run/opengl-driver`,
+  # foreign Steam runtime env vars). See docs/steam-deck.md.
   wrapForSteam = pkg: let
     inherit (final.lib) concatLists escapeShellArgs mapAttrsToList;
     inherit (final) mesa;
@@ -13,13 +9,9 @@ final: _: {
     # mesa names each ICD manifest for the CPU family meson built it for.
     vulkanArch = final.stdenv.hostPlatform.parsed.cpu.name;
 
-    # `ld.so` acts on the loader variables before the first line of a wrapper
-    # script can clear them, so the script's own interpreter is already a
-    # casualty: Steam preloads an overlay that links `libGL.so.1`, a Nix
-    # loader does not resolve it, and an unresolvable dependency of a
-    # preloaded object is fatal rather than skipped. A static executable has
-    # no interpreter for `ld.so` to act on, which is what makes this the only
-    # thing that can safely be the entry point.
+    # Static C entry point: ld.so evaluates Steam's LD_PRELOAD before a shell
+    # wrapper starts, and an unresolved libGL.so.1 in a preloaded object aborts
+    # the dynamic interpreter immediately.
     shim = final.writeText "wrap-for-steam.c" ''
       #include <stdio.h>
       #include <stdlib.h>
@@ -133,16 +125,13 @@ final: _: {
     ];
 
     set = {
-      # The GLX vendor is a bare soname `dlopen` with no manifest to name it
-      # by, so a search path is the only mechanism left; both JSON manifests
-      # below carry absolute store paths, which is why nothing else needs one.
+      # GLX loads its vendor by bare soname (no manifest), so it needs
+      # LD_LIBRARY_PATH; the JSON manifests below already use store paths.
       LD_LIBRARY_PATH = "${mesa}/lib";
       __GLX_VENDOR_LIBRARY_NAME = "mesa";
       __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
-      # One ICD rather than the directory: a directory also enumerates
-      # lavapipe, putting a software device into `vkEnumeratePhysicalDevices`.
-      # `VK_DRIVER_FILES` replaces discovery rather than adding to it, so the
-      # driver named here has to be the host's — AMD, for the Deck.
+      # Pin a single host ICD (AMD on Steam Deck) rather than the icd.d dir,
+      # which also exposes lavapipe as a software Vulkan device.
       VK_DRIVER_FILES = "${mesa}/share/vulkan/icd.d/radeon_icd.${vulkanArch}.json";
       LIBVA_DRIVERS_PATH = "${mesa}/lib/dri";
       GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
@@ -178,10 +167,9 @@ final: _: {
         ++ mapAttrsToList (name: value: ["--set-default" name value]) setDefault
       );
   in
-    # The name has to survive unchanged, with only the hash to tell the two
-    # apart: home-manager retires the previous profile by selecting the store
-    # path that `endswith "home-manager-path"`, so a suffix here leaves the
-    # old one installed and every later activation dies on the file conflict.
+    # Preserve `pkg.name`: Home Manager retires previous profiles by matching
+    # store paths ending in "home-manager-path", so adding a suffix causes
+    # activation file conflicts.
     final.runCommandCC pkg.name {
       nativeBuildInputs = [final.makeWrapper];
       buildInputs = [final.glibc.static];
@@ -220,10 +208,8 @@ final: _: {
       fi
     '';
 
-  # OpenGL has no implicit layer for `MANGOHUD=1` to switch on, so the shim
-  # has to be preloaded. Gating it on the variables the Vulkan layer's
-  # manifest names, as the loader reads them, keeps a single switch for both
-  # APIs.
+  # OpenGL has no implicit Vulkan-style layer, so preload libMangoHud_shim.so
+  # gated on the same MANGOHUD/DISABLE_MANGOHUD vars the Vulkan layer checks.
   withMangoHud = pkg: let
     inherit (final) lib;
     libraryPath = lib.makeSearchPath "lib/mangohud" (

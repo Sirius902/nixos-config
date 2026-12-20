@@ -13,12 +13,9 @@
     "soh-ap"
   ];
 
-  # Ship resolves its data directory with SDL_GetPrefPath under XDG_DATA_HOME on
-  # Linux, and with the SHIP_HOME that Info.plist's LSEnvironment sets on darwin.
-  # SequenceOTRizer names these archives and Ship keys its EnabledMods list on
-  # the file stem, so the basenames are load-bearing. They are spelled out
-  # rather than taken with baseNameOf because a link target may not carry the
-  # store path context that would come with it.
+  # Ship resolves its data dir via SDL_GetPrefPath (Linux) or Info.plist
+  # SHIP_HOME (Darwin) and keys EnabledMods on archive file stems. Names are
+  # spelled out explicitly because baseNameOf would keep store path context.
   modLinks = mkModLinks {
     linuxDirs = map (name: "${name}/mods") appShortNames;
     darwinDirs = map (name: "Library/Application Support/com.shipofharkinian.${name}/mods") appShortNames;

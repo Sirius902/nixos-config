@@ -31,12 +31,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [sequence-otrizer];
 
-  # Some entries under data/Music are packed wrong as shipped: SequenceOTRizer
-  # only takes a .seq with a same-stem .meta, and it names every entry
-  # custom/music/<meta line 1>_<lowercased meta line 3>, so a stem mismatch or
-  # a duplicated title drops a sequence without a word and a trailing space
-  # rides into the name. The fixups below assert the value they replace, so
-  # each one fails the build rather than rotting once upstream fixes its data.
+  # SequenceOTRizer requires matching .seq/.meta stems and keys archive entries
+  # on `<line 1>_<lowercased line 3>`, silently dropping stem/title collisions
+  # and preserving trailing spaces. Each retitle below asserts the old value so
+  # builds fail loudly once upstream fixes the data.
   buildPhase = ''
     runHook preBuild
 
