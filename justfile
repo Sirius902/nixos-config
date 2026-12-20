@@ -1,63 +1,124 @@
-HOST := env(
-  "HOST",
-  `if [ "$(uname -s)" = Darwin ]; then scutil --get LocalHostName; else uname -n; fi`
-)
+set shell := ["bash", "-eo", "pipefail", "-c"]
+set positional-arguments
 
-NIX_FLAGS := '--extra-experimental-features "nix-command flakes"'
+HOST := env("HOST", if os() == "macos" { `scutil --get LocalHostName` } else { `uname -n` })
+
+NIX := "nix --extra-experimental-features 'nix-command flakes'"
 
 # Hostname only. `deploy-deck` supplies the `deck@` user itself, so a user@host
 # here becomes deck@user@host, and a Host alias in ~/.ssh/config cannot set the
 # user either.
 DECK_HOST := env("DECK_HOST", "steamdeck")
 
-# SSH target for `deploy-netboot` (`host`, `user@host`, or an ~/.ssh/config alias).
+# SSH target for `deploy-raspberrypi` and `deploy-netboot` (`host`, `user@host`,
+# or an ~/.ssh/config alias).
 PI_HOST := env("PI_HOST", "raspberrypi")
 
+[private]
 default:
-    just --list
+    @just --list
 
+[group("repo")]
 fmt:
-    nix {{ NIX_FLAGS }} fmt .
-    nix {{ NIX_FLAGS }} develop --command ruff format .
+    {{ NIX }} fmt .
+    {{ NIX }} develop --command ruff format .
 
+[group("repo")]
 check *FLAGS:
-    nix {{ NIX_FLAGS }} flake check {{ FLAGS }}
+    {{ NIX }} flake check "$@"
 
-update:
-    ./patches/nixpkgs/update.py
-    nix {{ NIX_FLAGS }} flake update --refresh
+[group("repo")]
+update: update-nixpkgs
+    {{ NIX }} flake update --refresh
     git diff --quiet flake.lock patches/nixpkgs/pins.json || git commit -m "flake: update inputs" flake.lock patches/nixpkgs/pins.json
-    nix {{ NIX_FLAGS }} run ".#update"
+    {{ NIX }} run ".#update"
 
+[group("repo")]
 update-nixpkgs:
     ./patches/nixpkgs/update.py
 
+[group("repo")]
 prune-nixpkgs-pins *FLAGS:
-    ./patches/nixpkgs/prune-pins.py {{ FLAGS }}
+    ./patches/nixpkgs/prune-pins.py "$@"
 
+[group("local")]
 switch *FLAGS:
-    nh os switch -H "{{ HOST }}" ".#" {{ FLAGS }}
+    nh os switch -H {{ quote(HOST) }} ".#" "$@"
 
+[group("local")]
 boot *FLAGS:
-    nh os boot -H "{{ HOST }}" ".#" {{ FLAGS }}
+    nh os boot -H {{ quote(HOST) }} ".#" "$@"
 
+[group("local")]
 switch-darwin *FLAGS:
-    nh darwin switch -H "{{ HOST }}" ".#" {{ FLAGS }}
+    nh darwin switch -H {{ quote(HOST) }} ".#" "$@"
 
+[group("build")]
 build-raspberrypi *FLAGS:
-    nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#nixosConfigurations.raspberrypi.config.system.build.toplevel" {{ FLAGS }}
+    {{ NIX }} build --no-link --print-out-paths ".#nixosConfigurations.raspberrypi.config.system.build.toplevel" "$@"
 
+[group("build")]
 build-iso *FLAGS:
-    nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#nixosConfigurations.iso.config.system.build.isoImage" {{ FLAGS }}
+    {{ NIX }} build --no-link --print-out-paths ".#nixosConfigurations.iso.config.system.build.isoImage" "$@"
 
+[group("build")]
 build-netboot *FLAGS:
-    nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#nixosConfigurations.netboot.config.system.build.netbootTree" {{ FLAGS }}
+    {{ NIX }} build --no-link --print-out-paths ".#nixosConfigurations.netboot.config.system.build.netbootTree" "$@"
 
-[positional-arguments]
-deploy-netboot host=PI_HOST:
+[group("build")]
+build-deck *FLAGS:
+    {{ NIX }} build --no-link --print-out-paths ".#homeConfigurations.deck.activationPackage" "$@"
+
+[group("build")]
+windows-configs dest:
     #!/usr/bin/env bash
     set -euo pipefail
-    tree=$(nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#nixosConfigurations.netboot.config.system.build.netbootTree")
+    out=$({{ NIX }} build --no-link --print-out-paths ".#windows-configs")
+    mkdir -p -- "$1"
+    cp -Rf -- "$out"/. "$1"
+    chmod -R u+w -- "$1/helix" "$1/Zellij"
+
+[group("deploy")]
+deploy-raspberrypi *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    host={{ quote(PI_HOST) }}
+    action=switch
+    if [ "$#" -gt 0 ] && [[ "$1" != -* ]]; then
+      action=$1
+      shift
+    fi
+    sys=$({{ NIX }} build --no-link --print-out-paths ".#nixosConfigurations.raspberrypi.config.system.build.toplevel" ${@+"$@"})
+    {{ NIX }} copy --no-check-sigs --substitute-on-destination --to "ssh-ng://$host" "$sys"
+    ssh "$host" "nvd diff /run/current-system '$sys' || true"
+    remote_script='
+      set -eu
+      sys=$1
+      action=$2
+      case "$action" in
+        switch|boot) nix-env -p /nix/var/nix/profiles/system --set "$sys" ;;
+      esac
+      "$sys/bin/switch-to-configuration" "$action"
+      if "$sys/sw/bin/update-firmware" --check; then
+        :
+      else
+        rc=$?
+        if [ "$rc" -eq 2 ]; then
+          echo "NOTE: /boot/firmware has pending updates; run: doas update-firmware"
+        else
+          echo "WARNING: firmware check failed (exit $rc)" >&2
+        fi
+      fi
+    '
+    printf -v remote_cmd 'doas sh -c %q _ %q %q' "$remote_script" "$sys" "$action"
+    ssh -t "$host" "$remote_cmd"
+
+[group("deploy")]
+deploy-netboot *FLAGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    host={{ quote(PI_HOST) }}
+    tree=$({{ NIX }} build --no-link --print-out-paths ".#nixosConfigurations.netboot.config.system.build.netbootTree" ${@+"$@"})
     release="release-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     remote_script='
       set -euo pipefail
@@ -87,28 +148,19 @@ deploy-netboot host=PI_HOST:
       done
       netboot-recovery status
     '
+    printf -v remote_cmd 'bash -c %q _ %q' "$remote_script" "$release"
     size=$(du -scbL -- "$tree"/bzImage "$tree"/initrd "$tree"/netboot.ipxe "$tree"/revision | tail -n1 | cut -f1)
     tar -chf - -C "$tree" bzImage initrd netboot.ipxe revision \
-      | nix {{ NIX_FLAGS }} develop --command pv -s "$size" \
-      | ssh "$1" "bash -c '$remote_script' _ '$release'"
+      | {{ NIX }} develop --command pv -s "$size" \
+      | ssh "$host" "$remote_cmd"
 
-build-deck *FLAGS:
-    nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#homeConfigurations.deck.activationPackage" {{ FLAGS }}
-
-[positional-arguments]
-deploy-deck host=DECK_HOST:
+[group("deploy")]
+deploy-deck *FLAGS:
     #!/usr/bin/env bash
     set -euo pipefail
-    gen=$(nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#homeConfigurations.deck.activationPackage")
-    nix {{ NIX_FLAGS }} copy --no-check-sigs --substitute-on-destination \
-        --to "ssh://deck@$1?remote-program=~/.nix-profile/bin/nix-store" "$gen"
-    ssh "deck@$1" "exec '$gen/activate'"
-
-[positional-arguments]
-windows-configs dest:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    out=$(nix {{ NIX_FLAGS }} build --no-link --print-out-paths ".#windows-configs")
-    mkdir -p -- "$1"
-    cp -Rf -- "$out"/. "$1"
-    chmod -R u+w -- "$1/helix" "$1/Zellij"
+    host={{ quote(DECK_HOST) }}
+    gen=$({{ NIX }} build --no-link --print-out-paths ".#homeConfigurations.deck.activationPackage" ${@+"$@"})
+    {{ NIX }} copy --no-check-sigs --substitute-on-destination \
+      --to "ssh://deck@$host?remote-program=~/.nix-profile/bin/nix-store" "$gen"
+    printf -v remote_cmd 'exec %q' "$gen/activate"
+    ssh "deck@$host" "$remote_cmd"
