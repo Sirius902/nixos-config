@@ -69,8 +69,24 @@
 
   updateFirmware = pkgs.writeShellApplication {
     name = "update-firmware";
-    runtimeInputs = [pkgs.coreutils pkgs.findutils pkgs.util-linux];
+    runtimeInputs = [pkgs.coreutils pkgs.diffutils pkgs.findutils pkgs.util-linux];
     text = ''
+      check_only=0
+      case "''${1:-}" in
+        "") ;;
+        --check)
+          if [ "$#" -gt 1 ]; then
+            echo "usage: update-firmware [--check]" >&2
+            exit 1
+          fi
+          check_only=1
+          ;;
+        *)
+          echo "usage: update-firmware [--check]" >&2
+          exit 1
+          ;;
+      esac
+
       if [ "$(id -u)" -ne 0 ]; then
         echo "update-firmware must be run as root" >&2
         exit 1
@@ -83,6 +99,41 @@
         echo "$fwdir is not mounted" >&2
         exit 1
       }
+
+      needs_update() {
+        local src name
+        for src in ${firmware}/*; do
+          name=$(basename "$src")
+          if [ ! -f "$fwdir/$name" ] || ! cmp -s "$src" "$fwdir/$name"; then
+            return 0
+          fi
+        done
+        while IFS= read -r -d "" entry; do
+          name=''${entry#"$fwdir/"}
+          if [ ! -e "${firmware}/$name" ]; then
+            return 0
+          fi
+        done < <(find "$fwdir" -mindepth 1 -maxdepth 1 -print0)
+        return 1
+      }
+
+      if ! needs_update; then
+        if [ "$check_only" -eq 0 ]; then
+          echo "Firmware for ${cfg.model} is already up to date."
+        fi
+        exit 0
+      fi
+
+      if [ "$check_only" -eq 1 ]; then
+        exit 2
+      fi
+
+      read -r need_kib _ < <(du -skL ${firmware})
+      read -r _ _ _ avail_kib _ < <(df -Pk "$fwdir" | tail -n 1)
+      if [ "$avail_kib" -lt "$need_kib" ]; then
+        echo "Not enough free space on $fwdir (need ''${need_kib} KiB, have ''${avail_kib} KiB)" >&2
+        exit 1
+      fi
 
       echo "Backing up $fwdir to $backup..."
       mkdir -p /var/backups
@@ -98,8 +149,30 @@
       sync
 
       echo "Updating firmware for ${cfg.model}..."
-      cp -rL --no-preserve=ownership,mode ${firmware}/. "$fwdir/"
+      # Stage on $fwdir itself so mv is a same-filesystem rename rather than an
+      # in-place truncation of live FAT32 boot files.
+      stage=$(mktemp -d "$fwdir/.update.XXXXXX")
+      cleanup() {
+        if [ -n "''${stage:-}" ] && [ -e "$stage" ]; then
+          rm -rf -- "$stage"
+        fi
+      }
+      trap cleanup EXIT
+
+      for src in ${firmware}/*; do
+        name=$(basename "$src")
+        cp -L --no-preserve=ownership,mode "$src" "$stage/$name"
+      done
       sync
+
+      for src in ${firmware}/*; do
+        name=$(basename "$src")
+        mv -f -- "$stage/$name" "$fwdir/$name"
+      done
+      rmdir -- "$stage"
+      stage=""
+      sync
+
       while IFS= read -r -d "" entry; do
         name=''${entry#"$fwdir/"}
         if [ ! -e "${firmware}/$name" ]; then
@@ -137,14 +210,17 @@ in {
     # /boot is a small fixed partition and most of the kernel's aarch64 device
     # tree set is other vendors' SoCs; unfiltered, a few generations overrun it.
     hardware.deviceTree.filter = "*rpi*.dtb";
-    hardware.enableRedistributableFirmware = true;
+    # Override not-detected.nix's mkDefault true so the 800+ MiB linux-firmware
+    # bundle isn't pulled alongside Pi-specific wireless firmware.
+    hardware.enableRedistributableFirmware = false;
+    hardware.firmware = [pkgs.raspberrypiWirelessFirmware];
+    hardware.wirelessRegulatoryDatabase = true;
 
     system.build = {
       inherit firmware updateFirmware;
     };
 
     environment.systemPackages = [
-      pkgs.libraspberrypi
       updateFirmware
     ];
   };

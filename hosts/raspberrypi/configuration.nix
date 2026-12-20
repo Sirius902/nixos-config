@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  inputs,
+  pkgs,
+  ...
+}: {
   imports = [
     ./hardware-configuration.nix
     ../../modules/nixos/profiles/base.nix
@@ -19,7 +23,25 @@
     ];
   };
 
+  # FAT32 has no journal and Linux never needs /boot/firmware after U-Boot
+  # hands off; don't drop a headless Pi into emergency mode on a dirty bit.
+  fileSystems."/boot/firmware".options = ["nofail"];
+
   networking.hostId = "4786fd98";
+  networking.modemmanager.enable = false;
+
+  # Keep the 200+ MiB nixpkgs source tree out of the Pi's runtime closure while
+  # keeping `nix run nixpkgs#...` pinned to the exact commit the host runs.
+  nixpkgs.flake = {
+    setFlakeRegistry = false;
+    setNixPath = false;
+  };
+  nix.registry.nixpkgs.to = {
+    type = "github";
+    owner = "Sirius902";
+    repo = "nixpkgs";
+    inherit (inputs.nixpkgs) rev;
+  };
 
   services.tailscale = {
     enable = true;
@@ -47,7 +69,7 @@
     openssh.authorizedKeys.keys = import ../../homes/chris/ssh-authorized-keys.nix;
   };
 
-  home-manager.users.chris.imports = [../../homes/chris];
+  home-manager.users.chris.imports = [../../homes/chris/base.nix];
 
   system.stateVersion = "26.11";
 }
