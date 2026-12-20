@@ -96,7 +96,7 @@ package family (`sm64coopdx`, `starship-sf64`) use a whole app dir under
 - Engine/plugin search paths go through env vars in the wrapper
   (`XASH3D_RODIR`, `LD_LIBRARY_PATH` for by-soname dlopen).
 
-## Stripping native code
+## Stripping and signing native code
 
 The strip hook only searches `stripDebugList`, whose default (`bin`, `lib`,
 `libexec` and the like) leaves out `share/`. Binaries in an app dir there keep
@@ -105,6 +105,20 @@ from and so keeps all of those in the runtime closure. Set `stripDebugList` to
 the app dir. Where crashes still need debugging, also set
 `separateDebugInfo = true`; it copies the debug info into a `debug` output
 before the strip runs.
+
+Neither the strip hook nor `darwin.autoSignDarwinBinariesHook` pre-filters
+non-binaries in bash: both fork per file across the paths they search. When an
+app dir also holds thousands of bundled assets, narrow them off the data tree.
+On Darwin, `.app` bundles already separate `Contents/MacOS` from
+`Contents/Resources`: set `stripDebugList` to
+`["Applications/<App>.app/Contents/MacOS"]` instead of letting an empty list
+fall back to all of `Applications/`, and sign executables directly in
+`postFixup` with `darwin.signingUtils`'s `sign` (running after strip). On
+Linux, executables and `assets/` share `share/${pname}` alongside
+`wrapProgram`'s hidden `.foo-wrapped` binary: keep the directory in
+`stripDebugList` and exclude asset extensions with basename-glob `stripExclude`
+entries (e.g. `["*.yml"]` or `["*.xml"]` — no `/`, because `strip.sh` passes
+each pattern to GNU `find -name` as well as `-wholename`).
 
 ## Checking a package
 

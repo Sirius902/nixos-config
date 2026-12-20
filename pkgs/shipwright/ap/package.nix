@@ -194,7 +194,7 @@ in {
     ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
       libicns
-      darwin.autoSignDarwinBinariesHook
+      darwin.signingUtils
       fixDarwinDylibNames
     ];
 
@@ -349,8 +349,18 @@ in {
     wrapProgram $out/share/${finalAttrs.pname}/soh.elf --prefix PATH ":" ${lib.makeBinPath [zenity]}
   '';
 
-  stripDebugList = lib.optionals stdenv.hostPlatform.isLinux ["share/${finalAttrs.pname}"];
+  # Upstream bundles thousands of asset descriptors; default strip and signing
+  # hooks fork per file across them.
+  stripDebugList =
+    if stdenv.hostPlatform.isDarwin
+    then ["Applications/soh-ap.app/Contents/MacOS"]
+    else ["share/${finalAttrs.pname}"];
+  stripExclude = lib.optionals stdenv.hostPlatform.isLinux ["*.xml"];
   separateDebugInfo = true;
+
+  postFixup = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    sign $out/Applications/soh-ap.app/Contents/MacOS/soh
+  '';
 
   desktopItems = [
     (makeDesktopItem {
