@@ -1,4 +1,4 @@
-nested_session_handling "never"
+nested_session_handling "fullscreen"
 scroll_mode_sync false
 show_startup_tips false
 
