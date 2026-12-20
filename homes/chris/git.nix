@@ -12,8 +12,8 @@ in {
 
     signing = lib.mkMerge [
       {
-        allowedSigners = lib.concatMapStringsSep "\n" (key: ''${email} namespaces="git" ${key}'') (
-          import ./ssh-authorized-keys.nix
+        allowedSigners = lib.concatLines (
+          map (key: ''${email} namespaces="git" ${key}'') (import ./ssh-authorized-keys.nix)
         );
       }
       (lib.mkIf config.chris.git.signCommits {
