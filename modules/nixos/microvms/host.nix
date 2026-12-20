@@ -383,7 +383,7 @@
           ExecStartPre = pkgs.writeShellScript "vm-${name}-record-runner" ''
             echo ${runnerOf name} > /run/vm/${name}/runner
           '';
-          ExecStart = "${runnerOf name}/bin/microvm-run";
+          ExecStart = lib.getExe' (runnerOf name) "microvm-run";
           ExecStartPost = pkgs.writeShellScript "vm-${name}-wait-guest" ''
             : "''${MAINPID:?MAINPID not set}"
             until ${vmControl} /run/vm/${name}/notify.vsock ping 2>/dev/null; do
@@ -391,7 +391,7 @@
               ${lib.getExe' pkgs.coreutils "sleep"} 0.5
             done
           '';
-          ExecStop = "${runnerOf name}/bin/microvm-shutdown";
+          ExecStop = lib.getExe' (runnerOf name) "microvm-shutdown";
           TimeoutStartSec = "3min";
           TimeoutStopSec = "5min";
           OOMScoreAdjust = vm.oomScoreAdjust;
