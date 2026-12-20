@@ -1,31 +1,23 @@
 # Desktop entries
 
-How to use `makeDesktopItem` fields correctly per the freedesktop `.desktop`
-spec.
+Field rules for `makeDesktopItem` (`desktopName`) and Home Manager
+`xdg.desktopEntries` (`name`, e.g., `homes/chris/mime.nix`) per the freedesktop
+`.desktop` spec.
 
-Two spellings reach the same file. A package's own entry uses `makeDesktopItem`,
-where the display name is `desktopName`; a home-manager entry uses
-`xdg.desktopEntries` (`homes/chris/mime.nix`), where that field is `name`.
-Everything below applies to both.
+## `desktopName` / `name` (`Name=`)
 
-## `desktopName` / `name` (maps to `Name=`)
-
-The human-readable display name shown in launchers and menus. Use the full
-product name, with a parenthesised variant suffix for alternate builds:
+Human-readable product name shown in launchers, with a parenthesized variant
+suffix for alternate builds:
 
 ```nix
 desktopName = "Ship of Harkinian";           # base
 desktopName = "Ship of Harkinian (Stable)";  # variant
 ```
 
-## `genericName` (maps to `GenericName=`)
+## `genericName` (`GenericName=`)
 
-A category descriptor, not the product name. Only set it when the value
-describes what *kind* of application it is:
+Application category, never the product name. Omit it if the package has no
+meaningful category (true for most games):
 
-- Good: `"Multi-Game Randomizer"` (`archipelago`), `"Text Editor"` and
-  `"Terminal"` (`homes/chris/mime.nix`)
+- Good: `"Multi-Game Randomizer"` (`archipelago`), `"Text Editor"`, `"Terminal"`
 - Bad: `"Ship of Harkinian"`, `"2 Ship 2 Harkinian"`
-
-Omit it rather than misuse it — most game packages have no meaningful
-generic name.

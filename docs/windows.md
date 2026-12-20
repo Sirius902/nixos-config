@@ -1,29 +1,22 @@
 # Windows
 
-A runbook: how the Helix and Zellij configs reach a Windows machine. Nix does
-not run there, so the files are generated here and copied over by hand.
-
-`homes/windows` imports the same Helix and Zellij modules as every other home
-and layers the Windows differences on top: Zellij starts `pwsh`. Nothing
-activates that home; the flake exports its generated files as the
-`windows-configs` package.
+Exporting Helix and Zellij configs for Windows. Nix does not run there; files
+are generated from `homes/windows` (same Helix/Zellij modules, with Zellij
+starting `pwsh`) via the `windows-configs` package and copied by hand.
 
 ## Prerequisites
 
-Install Helix, Zellij and PowerShell (`pwsh`) natively on Windows.
+Install Helix, Zellij, and PowerShell (`pwsh`) natively on Windows.
 
-## Exporting
+## Export and install
 
 ```console
 $ just windows-configs <dest>
 ```
 
-`<dest>` receives `helix/` and `Zellij/`, as writable copies rather than links
-into the store.
+`<dest>` receives writable copies of `helix/` and `Zellij/`:
 
-## Where the files go
-
-- Helix reads `%AppData%\helix\`: copy `helix/config.toml` and
-  `helix/languages.toml` there.
-- Zellij reads the config directory that `zellij setup --check` prints (ending
-  in `Zellij\config\`): copy `Zellij/config/config.kdl` into it.
+- **Helix (`%AppData%\helix\`):** copy `helix/config.toml` and
+  `helix/languages.toml`.
+- **Zellij (`zellij setup --check` config dir, ending in `Zellij\config\`):**
+  copy `Zellij/config/config.kdl`.
