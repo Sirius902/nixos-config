@@ -13,6 +13,11 @@ in {
 
     services.pipewire.extraConfig.pipewire = {
       "98-echo-cancel" = {
+        # Both WebRTC AEC3 and DeepFilterNet3 run on 480-sample (10 ms) frames;
+        # power-of-two rounding drops 480 to 256, causing DeepFilterNet RTF underruns.
+        "context.properties" = {
+          "clock.power-of-two-quantum" = false;
+        };
         "context.modules" = [
           {
             name = "libpipewire-module-echo-cancel";
@@ -28,6 +33,8 @@ in {
               "capture.props" = {
                 "node.name" = "capture.echo_cancel_source";
                 "node.passive" = true;
+                "audio.channels" = 1;
+                "audio.position" = ["MONO"];
               };
               "sink.props" = {
                 "node.name" = "monitor.echo_cancel_source";
@@ -43,7 +50,7 @@ in {
                 "filter.smart.name" = "echo-cancel";
                 # Source smart filters walk app -> hardware, so placing echo-cancel
                 # after deepfilter runs AEC on the raw mic before neural denoising;
-                # WirePlumber 0.5.21's filter-utils.lua mishandles filter.smart.before.
+                # WirePlumber's filter-utils.lua mishandles filter.smart.before.
                 "filter.smart.after" = ["deepfilter"];
               };
             };
@@ -79,7 +86,7 @@ in {
               };
               "playback.props" = {
                 "node.name" = "deepfilter_source";
-                # Tail of the chain must stay Audio/Source: pipewire-pulse rejects
+                # The app-facing filter must stay Audio/Source: pipewire-pulse rejects
                 # Audio/Source/Internal peers, stalling PulseAudio clients until timeout.
                 "media.class" = "Audio/Source";
                 "filter.smart" = true;
