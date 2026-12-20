@@ -13,6 +13,8 @@ keybinds preset="default" primary="Ctrl Alt" secondary="Alt" {
     shared_except "locked" {
         bind "Alt f" { ToggleFocusFullscreen; }
         bind "Alt v" { ToggleFloatingPanes; }
+        bind "Alt Shift h" { MoveTab "Left"; }
+        bind "Alt Shift l" { MoveTab "Right"; }
         bind "Alt [" { FocusGuestSession; }
         bind "Alt ]" { FocusHostSession; }
         bind "Alt \\" { ToggleHostFullscreen; }
@@ -30,6 +32,14 @@ keybinds preset="default" primary="Ctrl Alt" secondary="Alt" {
         bind "Ctrl Alt v" { NewPane "Right"; SwitchToMode "Normal"; }
         bind "Ctrl Alt x" { CloseFocus; SwitchToMode "Normal"; }
         bind "Ctrl Alt c" { NewTab; SwitchToMode "Normal"; }
+    }
+    pane {
+        bind "m" { TogglePaneInGroup; }
+        bind "Shift m" { ToggleGroupMarking; }
+    }
+    tab {
+        bind "<" { MoveTab "Left"; }
+        bind ">" { MoveTab "Right"; }
     }
     shared_except "resize" "locked" {
         bind "Ctrl Alt r" { SwitchToMode "Resize"; }
