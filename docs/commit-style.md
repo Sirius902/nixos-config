@@ -1,80 +1,97 @@
 # Commit style
 
+One logical unit per commit. Keep the subject concise (aim for <= 72 chars)
+with no trailing period.
+
 ## Subject
 
 ```
 <scope>: <imperative summary>
 ```
 
-- Scope is the thing touched: a package attr (`shipwright:`), a hostname
-  (`hee-ho:`), a module area (`minecraft-servers:`, `home:`, `users:`,
-  `desktop:`, `workstation:`, `deck:`), a top-level directory (`flake:`,
-  `lib:`, `overlays:`, `docs:`, `just:`), `treewide` for a sweep across
-  unrelated packages, or a comma list with no space for multi-scope changes
-  (`svends,synergyds:`). A package scope is the attr as the flake exposes it,
-  not `meta.pname` — `shipwright_stable:`, not `shipwright-stable:`.
-- Multi-scope subjects are a comma-separated list of terms, with brace
-  expansion inside a term, so `shipwright{,_stable,-ap},_2ship2harkinian:`
-  names four attrs. That is how nixpkgs' build queuer reads the prefix — it
-  wraps the whole thing in braces and expands once, so a top-level comma and
-  a brace group mean the same thing to it. Collapse a term only where it is
-  real expansion, two or more alternatives: `shadps4{,-qtlauncher}:`, not
-  `shadps4{-qtlauncher}:`, which is a lone alternative and stays literal.
-  Expand each term in bash or zsh before committing; every name it prints
-  must be an attr the flake exposes, which is `pkgs/all-packages.nix` plus
-  everything `overlays/` names — `shadps4:` is a scope on the strength of the
-  second. A brace scope won't match `git log --grep=<attr>`; trace a package
-  with `git log -- <path>` instead.
-- No conventional-commit type prefixes (`feat(…)`, `fix(…)`, `chore:`).
-  Nothing in this repo consumes them, the type taxonomy invites judgment
-  calls that decay into `chore(`, and the verb already carries that
-  information (`hee-ho: work around the I219-V NIC hang`). A sweep across
-  unrelated packages is `treewide:`, not `chore:`.
-- Lock updates are `flake: update inputs`; `nix-update` commits keep their
-  generated `pkg: old -> new` form.
+- Scope matches the area touched:
+  - A package attr exposed by `pkgs/all-packages.nix` or `overlays/`
+    (`shipwright_stable:`, `shadps4:`, `_2ship2harkinian:`). Use the exposed
+    attr name, not `meta.pname`.
+  - A package-family name (`dusklight:`, `kytyps5:`, `hlsdk-portable:`) when
+    changing 3+ variants under a shared `pkgs/<family>/` directory whose attrs
+    share that prefix.
+  - A host under `hosts/` (`hee-ho:`, `sirius-lee:`, `raspberrypi:`, `netboot:`).
+  - `home:` for `homes/chris/` and shared `modules/home/`; `deck:` and
+    `windows:` for those standalone homes.
+  - A module, profile, or service under `modules/` (`desktop:`, `workstation:`,
+    `base:`, `gaming:`, `virtualization:`, `microvms:`, `netboot-server:`,
+    `zfs:`, `darwin:`, `nixos:`).
+  - `nixpkgs:` for entries in `patches/nixpkgs/default.nix`; `patches:` for the
+    patch updater scripts themselves.
+  - Top-level areas (`flake:`, `lib:`, `overlays:`, `docs:`, `just:`), or
+    `treewide:` for sweeps across 4+ unrelated areas.
+  - Where a package attr and a module or VM share a name (e.g., `shipwright`,
+    `dusklight`, `tes3mp`, `anchor-server`), use the package attr for `pkgs/`
+    changes and `home:`, `hee-ho:`, or `microvms:` for config changes.
+- Multi-scope subjects:
+  - 2-3 coupled variants sharing a prefix may use brace expansion
+    (`shadps4{,-qtlauncher}:`, `tes3mp{,-server}:`, `wwrando{,-ap}:`). Always
+    include a comma with 2+ real alternatives; never write a lone `foo{-bar}:`.
+  - 2-3 distinct scopes use a comma list with no space (`flake,just:`,
+    `desktop,home:`).
+  - 4+ unrelated scopes belong in separate commits or under `treewide:` (or a
+    parent scope such as `pkgs:`, `nixos:`, `overlays:`).
+- No conventional-commit type prefixes (`feat(...)`, `fix(...)`, `chore:`).
+- Lock updates are `flake: update inputs`; `nix-update` keeps `<attr>: old -> new`.
 
 ## Body
 
-No body by default. Most commits, including nontrivial ones, are fully
-served by the subject line; writing a body is a conscious exception, not
-a habit, and stays to a sentence or two when it happens. When one is
-warranted it carries the reason, never the diff; `docs/comments.md` holds
-the same bar for comments.
+No body by default. Write one only when the subject cannot carry the reason,
+keeping it to 1-2 sentences. State the reason, never the diff.
 
 Never include:
 
-- Anything about the system that the repo doesn't already show — the
-  message describes the change, not the setup.
-- Links or references to upstream projects and issues (URLs, `owner/repo#N`,
-  `@mentions`) — those live in source comments only, since rebases and
-  force-pushes re-trigger cross-references.
-- Narration of the diff, conversation context ("post-review", "as
-  discussed"), or references to the author in the third person.
+- System details the repo does not already show.
+- Links or references to upstream issues/PRs (URLs, `owner/repo#N`,
+  `@mentions`). Put those in source comments so rebases do not re-trigger
+  cross-references.
+- Diff narration, conversation context ("post-review", "as discussed"), or
+  third-person references to the author.
 
 ### Bumps that carry a fix
 
-Fold a fix into the `pkg: old -> new` commit only when `nix-update` itself
-fails without it — a submodule that `postCheckout` names was renamed or
-dropped upstream, say, so the new source never prefetches. When `nix-update`
-succeeds and the package then fails to build, the bump stays as generated and
-the fix is its own commit.
+Fold a fix into `<attr>: old -> new` only when `nix-update` itself fails
+without it (e.g., a renamed submodule in `postCheckout` prevents prefetching).
+If `nix-update` succeeds and the build fails, commit the fix separately.
 
-A folded bump takes one body line naming the cause, above the generated
-`Diff:`/`Changelog:` line. Fallout from `flake: update inputs` is not folded
-into a package bump — it lands in its own commit directly after the lock
-update, since the lock is what broke it.
+A folded bump takes one body line stating the cause above `Diff:`/`Changelog:`.
+Fixes for `flake: update inputs` fallout land in their own commit directly
+after the lock update.
 
 ## Trailers
 
-Do not add `Co-Authored-By:` or other AI attribution trailers to commits,
-branches, PRs, or patches in this repo.
+### This repository
 
-The one exception is anything that targets or applies to nixpkgs — including
-vendored patches under `patches/nixpkgs/` and PRs or branches against nixpkgs.
-Follow nixpkgs' automation/AI policy there, using its `Assisted-by:` trailer
-naming the tool and the model with its version (for example,
-`Assisted-by: Claude Code (Claude Opus 5.5)`):
+Commits, branches, PRs, and vendored patches maintained in this repository
+currently adopt nixpkgs' `Assisted-by:` disclosure format, accountability
+rules, and exemptions:
 https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md#automationai-policy
 
-The Never include rules apply to trailers too. `Fixes: owner/repo#N` is out
-for the same reason its prose form is.
+- Disclose non-trivial LLM assistance with a single primary trailer naming the
+  tool and primary model with its version (for example,
+  `Assisted-by: Claude Code (Claude Opus 5.5)` or
+  `Assisted-by: Antigravity (Gemini Neon)`).
+- Do not use `Co-Authored-By:` or append transient suffixes like `(1M context)`.
+- Human-only commits, deterministic automation (`nix-update`, formatters), and
+  research/debugging/review that contributes no substantial LLM output to the
+  diff take no trailer.
+- Unlike nixpkgs' blanket ban on LLM output in prose, human-reviewed
+  LLM-assisted edits to docs and comments are permitted here when written in
+  plain technical register per `docs/comments.md`.
+
+### Contributions targeting nixpkgs
+
+Anything that targets or applies to nixpkgs (including vendored patches under
+`patches/nixpkgs/` and PRs or branches against `NixOS/nixpkgs`) must follow
+nixpkgs' full Automation/AI policy, including its prose ban:
+https://github.com/NixOS/nixpkgs/blob/master/CONTRIBUTING.md#automationai-policy
+
+### General rules
+
+The Never include rules apply to trailers too (no `Fixes: owner/repo#N`).
