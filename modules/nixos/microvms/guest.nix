@@ -145,6 +145,8 @@ in {
   # and no colours keep escape sequences out of it, which journalctl would
   # otherwise hide as blob data.
   boot.kernelParams = ["console=hvc0" "TERM=dumb" "SYSTEMD_COLORS=0" "systemd.show_status=error"];
+  # Nothing in a guest uses io_uring; disable it to reduce kernel attack surface.
+  boot.kernel.sysctl."kernel.io_uring_disabled" = 2;
   services.journald.settings.Journal = {
     ForwardToConsole = true;
     TTYPath = "/dev/hvc0";
