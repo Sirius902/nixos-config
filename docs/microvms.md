@@ -58,7 +58,9 @@ $ vm shell <name>          # root shell inside guest
    # Minecraft:
    $ doas zfs create -o mountpoint=/media/data/mc/servers/<name> -o setuid=off \
        -o devices=off -o exec=off -o refquota=250G data/mc/<name>
-   # Non-Minecraft (create parent `data/srv` once with canmount=off, mountpoint=/media/data/srv):
+   # Non-Minecraft (create parent `data/srv` once with:
+   #   doas zfs create -o canmount=off -o mountpoint=/media/data/srv \
+   #     -o setuid=off -o devices=off -o exec=off data/srv):
    $ doas zfs create -o refquota=250G data/srv/<name>
    $ doas chown chris: <path>
    ```
