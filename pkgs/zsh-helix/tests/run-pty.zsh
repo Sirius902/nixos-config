@@ -300,6 +300,22 @@ drain 0.25
 read_state
 assert_eq "Shift+Enter and Ctrl+Enter in Insert add newlines" 'hello\nworld\n!' "${ST[BUFFER]-}"
 
+# 12. t<Enter> in Normal mode searches for virtual trailing newline and selects to EOL
+zpty -w -n hxtest $'\C-c'
+drain 0.3
+zpty -w -n hxtest "echo hello world"
+drain 0.15
+zpty -w -n hxtest $'\e'
+drain 0.15
+zpty -w -n hxtest "ghwt"$'\r'
+drain 0.25
+read_state
+assert_eq "t<Enter> selects from cursor to end of line" "4|16|1" "${ST[SELS]-}"
+zpty -w -n hxtest "d"
+drain 0.2
+read_state
+assert_eq "t<Enter> then d deletes to end of line" "echo" "${ST[BUFFER]-}"
+
 zpty -d hxtest
 
 print -- "pty tests: $_t_pass passed, $_t_fail failed"

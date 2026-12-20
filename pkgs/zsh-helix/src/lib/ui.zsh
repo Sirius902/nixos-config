@@ -372,6 +372,7 @@ _hx_read_char() {
   local ch=''
   read -k 1 -r ch || return 1
   [[ $ch == $'\e' || $ch == $'\C-c' || $ch == $'\C-g' ]] && return 1
+  [[ $ch == $'\r' ]] && ch=$'\n'
   REPLY=$ch
   return 0
 }

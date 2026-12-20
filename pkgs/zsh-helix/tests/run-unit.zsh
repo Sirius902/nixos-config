@@ -145,6 +145,29 @@ sels_str; assert_eq "F /" "5:3@1" "$REPLY"
 _hx_motion_find_char T '/' 0
 sels_str; assert_eq "T /" "4:2@1" "$REPLY"
 
+# Find / till newline (including virtual trailing newline at EOL)
+setup_buf "echo hello world" 5
+_hx_motion_find_char t $'\n' 0
+sels_str; assert_eq "t<Enter> selects to end of single-line buffer" "5:16@1" "$REPLY"
+_hx_motion_find_char t $'\n' 0
+sels_str; assert_eq "t<Enter> at last char of last line stays put" "5:16@1" "$REPLY"
+
+setup_buf "echo hello" 5
+_hx_motion_find_char f $'\n' 0
+sels_str; assert_eq "f<Enter> reaches virtual trailing newline" "5:11@1" "$REPLY"
+
+setup_buf $'foo\nbar' 0
+_hx_motion_find_char t $'\n' 0
+sels_str; assert_eq "t<Enter> multiline selects to end of line 1" "0:3@1" "$REPLY"
+_hx_motion_repeat_find 0
+sels_str; assert_eq "repeat t<Enter> advances to end of line 2" "2:7@1" "$REPLY"
+
+setup_buf $'foo\nbar' 6
+_hx_motion_find_char T $'\n' 0
+sels_str; assert_eq "T<Enter> backward selects to start of line 2" "7:4@1" "$REPLY"
+_hx_motion_find_char F $'\n' 0
+sels_str; assert_eq "F<Enter> backward selects to newline" "5:3@1" "$REPLY"
+
 # --- Multiline, sticky col, x, X, %, goto ---
 setup_buf $'abcdef\nx\n123456' 4
 _hx_motion_vertical 1 0 0

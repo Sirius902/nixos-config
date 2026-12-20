@@ -380,8 +380,12 @@ _hx_motion_find_char() {
     case $kind in
       f|t)
         search_from=$(( cur + 1 ))
-        if [[ $kind == t ]] && (( cur + 1 < len )) && [[ ${BUFFER[$(( cur + 2 ))]} == $ch ]]; then
-          (( search_from++ ))
+        if [[ $kind == t ]]; then
+          if (( cur + 1 < len )) && [[ ${BUFFER[$(( cur + 2 ))]} == $ch ]]; then
+            (( search_from++ ))
+          elif (( cur + 1 == len )) && [[ $ch == $'\n' ]]; then
+            (( search_from++ ))
+          fi
         fi
         hits=0
         for (( pos = search_from; pos < len; pos++ )); do
@@ -393,6 +397,10 @@ _hx_motion_find_char() {
             fi
           fi
         done
+        if (( found < 0 && search_from <= len )) && [[ $ch == $'\n' ]]; then
+          (( hits++ ))
+          (( hits == count )) && found=$len
+        fi
         if (( found >= 0 )); then
           if [[ $kind == t ]]; then
             target=$(( found - 1 ))
