@@ -1,4 +1,4 @@
-# zsh-helix — Helix selection-first modal editing for Zsh ZLE.
+# zsh-helix: Helix selection-first modal editing for Zsh ZLE.
 #
 # Configurable variables (set before or after sourcing):
 #   ZSH_HELIX_START_MODE             insert (default) | normal
@@ -12,18 +12,15 @@
 #   ZSH_HELIX_CURSOR_NORMAL          DECSCUSR code (unset follows Ghostty cursor:steady or 1/2)
 #   ZSH_HELIX_CURSOR_SELECT          DECSCUSR code (unset follows Ghostty cursor:steady or 3/4)
 
-# Guard against double-sourcing while still allowing reload if explicitly unset.
 (( ${+_HX_LOADED} )) && return 0
 typeset -gi _HX_LOADED=1
 
-# Resolve plugin directory safely regardless of FUNCTION_ARGZERO / sourcing context.
 typeset -g _HX_DIR=${${(%):-%x}:A:h}
 
 : ${ZSH_HELIX_START_MODE:=insert}
 : ${ZSH_HELIX_HISTORY_ON_JK:=1}
 : ${ZSH_HELIX_JUMP_LABEL_ALPHABET:=abcdefghijklmnopqrstuvwxyz}
 
-# Ensure ZLE and standard modules are loaded.
 zmodload zsh/zle 2>/dev/null || return 1
 zmodload zsh/zleparameter 2>/dev/null || true
 

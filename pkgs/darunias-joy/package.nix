@@ -56,15 +56,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       mv "$1.tmp" "$1"
     }
 
-    # TODO(Sirius902) Drop once Oppressed People carries its own title rather
-    # than a copy of the one next door, which it collides with and loses to.
+    # TODO(Sirius902) Drop once Oppressed People carries its own title instead
+    # of duplicating Forested Temple.
     retitle "data/Music/Final Fantasy VII/Oppressed People/Final Fantasy VII - Oppressed People.meta" \
       1 'Final Fantasy vii - Forested Temple' 'Final Fantasy VII - Oppressed People'
 
-    # TODO(Sirius902) Drop once the numbered copies of these are titled as the
-    # alternate arrangements they are, the way Mega Man X - Armored Armadillo
-    # v2 already is. Each copy is distinct .seq data, so all are worth
-    # shipping, but sharing a title costs all but one of them its entry.
+    # TODO(Sirius902) Drop once these alternate arrangements carry distinct
+    # titles (like Mega Man X - Armored Armadillo v2) instead of colliding.
     retitle "data/Music/Brave Fencer Musashi/Twinpeak Mountain [2]/Brave Fencer Musashi - Twinpeak Mountain.meta" \
       1 'Brave Fencer Musashi - Twinpeak Mountain' 'Brave Fencer Musashi - Twinpeak Mountain v2'
     retitle "data/Music/Mega Man 2/Air Man [3]/MM2 AM.meta" \
@@ -86,8 +84,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     retitle "data/Music/Mega Man X2/Bubble Crab [2]/MMX2 BC2.meta" \
       1 'Mega Man X2 - Bubble Crab' 'Mega Man X2 - Bubble Crab v2'
 
-    # TODO(Sirius902) Drop once these titles lose the trailing space that
-    # StringUtils::Sanitize leaves alone and the archive name keeps.
+    # TODO(Sirius902) Drop once upstream strips trailing spaces from these titles.
     retitle "data/Music/Mega Man X Corrupted/Crystal Rafflar/MMX Corrupted - Crystal Raffler.meta" \
       1 'MMX Corrupted - Crystal Raffler ' 'MMX Corrupted - Crystal Raffler'
     retitle "data/Music/The Legend of Zelda A Link to the Past/Death Mountain/Death Mountain.meta" \
@@ -97,8 +94,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       1 'The Legend of Zelda: A Link to the Past - Ocarina ' \
       'The Legend of Zelda: A Link to the Past - Ocarina'
 
-    # TODO(Sirius902) Drop once Boss Defeated's type loses its trailing space,
-    # which mangles the archive name and knocks CachePolicy down to 1.
+    # TODO(Sirius902) Drop once Boss Defeated's type drops its trailing space
+    # (which breaks the archive name and CachePolicy).
     retitle "data/Music/The Legend of Zelda Twilight Princess/Boss Defeated/Boss Defeated.meta" \
       3 'bgm ' bgm
 

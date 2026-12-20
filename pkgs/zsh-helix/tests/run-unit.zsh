@@ -54,7 +54,7 @@ setup_buf() {
   _hx_reset_single $pos
 }
 
-# --- Core invariants: sort, merge overlapping, preserve adjacent ---
+# Core invariants: sort, merge overlapping, preserve adjacent
 setup_buf "abcdefgh" 0
 _hx_anc=(5 0 2)
 _hx_hed=(7 3 4)
@@ -73,7 +73,7 @@ sels_str
 assert_eq "normalize keeps adjacent separate" "0:3,3:6@2" "$REPLY"
 assert_eq "normalize adjacent CURSOR" "5" "$CURSOR"
 
-# --- Extend across anchor (v l h h l) ---
+# Extend across anchor (v l h h l)
 setup_buf "abcdef" 3
 _hx_mode=select
 _hx_motion_right 1
@@ -87,7 +87,7 @@ sels_str; assert_eq "select further left" "4:1@1" "$REPLY"
 _hx_motion_right 1
 sels_str; assert_eq "select right back toward anchor" "4:2@1" "$REPLY"
 
-# --- Helix word motions: w, W, e, E, b, B ---
+# Helix word motions: w, W, e, E, b, B
 setup_buf "foo_bar.baz   qux" 0
 _hx_motion_word_next_start 0 0
 sels_str; assert_eq "w 1 (foo_bar)" "0:7@1" "$REPLY"
@@ -126,7 +126,7 @@ _hx_count=2
 _hx_motion_word_next_start 0 0
 sels_str; assert_eq "2w selects two" "4:8@1" "$REPLY"
 
-# --- Find / till (f, t, F, T, Alt-.) ---
+# Find / till (f, t, F, T, Alt-.)
 setup_buf "a/b/c/d" 0
 _hx_motion_find_char f '/' 0
 sels_str; assert_eq "f /" "0:2@1" "$REPLY"
@@ -168,7 +168,7 @@ sels_str; assert_eq "T<Enter> backward selects to start of line 2" "7:4@1" "$REP
 _hx_motion_find_char F $'\n' 0
 sels_str; assert_eq "F<Enter> backward selects to newline" "5:3@1" "$REPLY"
 
-# --- Multiline, sticky col, x, X, %, goto ---
+# Multiline, sticky col, x, X, %, goto
 setup_buf $'abcdef\nx\n123456' 4
 _hx_motion_vertical 1 0 0
 assert_eq "j onto short line clamps to x" "7" "$CURSOR"
@@ -196,7 +196,7 @@ assert_eq "2gg jumps to line 2" "6" "$CURSOR"
 _hx_goto_last_line 0
 assert_eq "ge jumps to last line" "12" "$CURSOR"
 
-# --- Selection collapse / flip / forward ---
+# Selection collapse / flip / forward
 setup_buf "abcdef" 0
 _hx_anc=(5); _hx_hed=(1); _hx_normalize
 _hx_flip_selections
@@ -207,7 +207,7 @@ sels_str; assert_eq "Alt-: ensures forward" "1:5@1" "$REPLY"
 _hx_collapse_selection
 sels_str; assert_eq "; collapses to cursor cell" "4:5@1" "$REPLY"
 
-# --- Autosuggestions in Normal mode: l/gl accept at EOL, w does not ---
+# Autosuggestions in Normal mode: l/gl accept at EOL, w does not
 setup_buf "git status" 9
 POSTDISPLAY=" --short"
 _hx_motion_word_next_start 0 0
@@ -217,7 +217,7 @@ _hx_motion_right 0
 assert_eq "l at EOL accepts autosuggestion" "git status --short" "$BUFFER"
 assert_eq "POSTDISPLAY cleared after l accept" "" "$POSTDISPLAY"
 
-# --- Bracket matching & text objects ---
+# Bracket matching & text objects
 setup_buf "fn(a, (b + c), d)" 2
 _hx_match_bracket 0
 assert_eq "mm jumps outer ( to )" "16" "$CURSOR"
@@ -247,7 +247,7 @@ sels_str; assert_eq "miw selects beta" "6:10@1" "$REPLY"
 _hx_select_textobject around 'w'
 sels_str; assert_eq "maw selects beta + space" "6:11@1" "$REPLY"
 
-# --- Surround add / delete / replace ---
+# Surround add / delete / replace
 setup_buf "echo hello world" 5
 _hx_select_textobject inner 'w'
 _hx_surround_add '"'
@@ -257,7 +257,7 @@ assert_eq "mr\"( replaces surround" 'echo (hello) world' "$BUFFER"
 _hx_surround_delete '('
 assert_eq "md( deletes surround" 'echo hello world' "$BUFFER"
 
-# --- Editing: yank, Y (joined), paste, replace, case, join, indent ---
+# Editing: yank, Y (joined), paste, replace, case, join, indent
 setup_buf "foo bar foo" 0
 _hx_motion_select_all
 _hx_select_regex_apply "foo"
@@ -299,7 +299,7 @@ assert_eq "> indents all lines" $'  a\n  b' "$BUFFER"
 _hx_indent_lines unindent
 assert_eq "< unindents all lines" $'a\nb' "$BUFFER"
 
-# --- Multi-cursor: C, Alt-C, s, S, Alt-s, ,, Alt-,, (), Alt-() ---
+# Multi-cursor: C, Alt-C, s, S, Alt-s, ,, Alt-,, (), Alt-()
 setup_buf $'foo 1\n\nfoo 2\nfoo 3' 0
 _hx_copy_selection_line 1
 sels_str; assert_eq "C copies skipping shorter blank line" "0:1,7:8@2" "$REPLY"
@@ -344,7 +344,7 @@ _hx_exit_insert
 assert_eq "mc exit insert preserves 2 cursors" "2" "$#_hx_anc"
 assert_eq "mc exit insert disables insert_mc" "0" "$_hx_insert_mc"
 
-# --- Highlight layering & native ZLE fallback when ZSH_HELIX_STYLE_* unset ---
+# Highlight layering & native ZLE fallback when ZSH_HELIX_STYLE_* unset
 unset ZSH_HELIX_STYLE_SELECTION ZSH_HELIX_STYLE_PRIMARY_SELECTION ZSH_HELIX_STYLE_SECONDARY_CURSOR
 zle_highlight=()
 setup_buf "echo hello" 0
@@ -412,7 +412,7 @@ _hx_zle_line_pre_redraw
 ZLE_RECURSIVE=0
 _hx_mb_mode=''
 
-# --- gw (goto_word): word detection, cursor skip, proximity sorting, overlay & jump ---
+# gw (goto_word): word detection, cursor skip, proximity sorting, overlay & jump
 # Word classes: [[:alnum:]_]{2,} included; 1-char words and punctuation runs excluded.
 setup_buf 'a bb ccc foo_bar foo-bar 123 /usr/bin --flag=val x __ a1 && || ::' 0
 _hx_gw_prepare

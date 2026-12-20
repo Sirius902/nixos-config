@@ -307,7 +307,7 @@ _hx_precmd_anchor() {
   precmd_functions=( ${precmd_functions:#_hx_precmd_anchor} )
 }
 
-# --- Widget wrappers ---
+# Widget wrappers.
 
 # Count accumulation.
 _hx_w_count_digit() {
@@ -619,7 +619,7 @@ _hx_init() {
   # Link main -> viins so Insert mode inherits standard shell editing and completion.
   bindkey -v
 
-  # --- Insert mode (viins) — keeps native C self-insert/backspace so vi-history-search & autosuggestions stay 100% native ---
+  # Insert mode (viins): keep native C self-insert/backspace for vi-history-search and autosuggestions.
   bindkey -M viins '^['      hx-exit-insert
   bindkey -M viins '^?'      backward-delete-char
   bindkey -M viins '^H'      backward-delete-char
@@ -652,7 +652,6 @@ _hx_init() {
   bindkey -M viins '^R'      history-incremental-search-backward
   (( $+widgets[edit-command-line] )) && bindkey -M viins '^X^E' edit-command-line
 
-  # --- Normal, Select, Multi-cursor Insert, Prefix & Minibuffer keymaps ---
   local km
   for km in hx-normal hx-select hx-insert-mc hx-goto hx-match hx-match-in hx-match-around hx-space hx-minibuffer; do
     bindkey -D $km 2>/dev/null || true
@@ -798,7 +797,7 @@ _hx_init() {
     (( $+widgets[edit-command-line] )) && bindkey -M $km '^X^E' edit-command-line
   done
 
-  # --- Prefix sub-keymaps (unbound key cancels cleanly back to caller mode) ---
+  # Prefix sub-keymaps: any unbound key cancels back to the caller mode.
   for km in hx-goto hx-match hx-match-in hx-match-around hx-space; do
     bindkey -M $km -R '^A'-'^?' hx-prefix-cancel
     bindkey -M $km -R '\M-^@'-'\M-^?' hx-prefix-cancel
@@ -832,7 +831,7 @@ _hx_init() {
   bindkey -M hx-space 'P' hx-clip-paste-before
   bindkey -M hx-space 'R' hx-clip-replace
 
-  # --- Minibuffer keymap (used by s / S regex prompts) ---
+  # Minibuffer keymap (s / S regex prompts).
   bindkey -M hx-minibuffer -R ' '-'~' .self-insert
   bindkey -M hx-minibuffer -R '\M-^@'-'\M-^?' .self-insert
   bindkey -M hx-minibuffer '^M'    .accept-line
@@ -852,7 +851,7 @@ _hx_init() {
   bindkey -M hx-minibuffer '^W'    .backward-kill-word
   bindkey -M hx-minibuffer '^U'    .kill-whole-line
 
-  # --- Classify widgets for zsh-autosuggestions (prevents motion jitter & stale ghost text) ---
+  # Classify widgets for zsh-autosuggestions to avoid motion jitter and stale ghost text.
   typeset -ga ZSH_AUTOSUGGEST_IGNORE_WIDGETS
   typeset -ga ZSH_AUTOSUGGEST_CLEAR_WIDGETS
   ZSH_AUTOSUGGEST_IGNORE_WIDGETS+=(
@@ -888,7 +887,6 @@ _hx_init() {
     hx-rot-cnt-prev hx-rot-cnt-next hx-undo hx-redo
   )
 
-  # --- Register ZLE & shell hooks ---
   autoload -Uz add-zsh-hook
   autoload -Uz add-zle-hook-widget
 

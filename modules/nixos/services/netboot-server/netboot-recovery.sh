@@ -140,7 +140,7 @@ show_status() {
       done < "$img/revision"
     fi
   else
-    printf 'staged image:       missing (%s — run '\''just deploy-netboot'\'')\n' "$img"
+    printf 'staged image:       missing (%s; run '\''just deploy-netboot'\'')\n' "$img"
   fi
 
   if [ -r "$last_boot_file" ]; then

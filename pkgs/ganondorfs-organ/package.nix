@@ -41,18 +41,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       mv "$1.tmp" "$1"
     }
 
-    # TODO(Sirius902) Drop once Alice in Wonderland's .seq is cased the way its
-    # .meta is, which SequenceOTRizer needs to pair the two. The rename steps
-    # through a third name, as a case-insensitive filesystem takes both casings
-    # for the same file.
+    # TODO(Sirius902) Drop once Alice in Wonderland's .seq matches its .meta
+    # casing. Steps through a temp name for case-insensitive filesystems.
     seqDir="data/Music/Touhou 5 Mystic Square/Alice in Wonderland"
     mv "$seqDir/Touhou 5 - Alice in wonderland.seq" "$seqDir/recase.tmp"
     mv "$seqDir/recase.tmp" "$seqDir/Touhou 5 - Alice in Wonderland.seq"
 
-    # TODO(Sirius902) Drop once the Lunatic Eyes ~ Invisible Full Moon copy is
-    # titled as the alternate arrangement it is. Its .seq data is distinct from
-    # the Lunatic Eyes copy beside it, so both are worth shipping, but sharing
-    # a title costs one of the two its entry.
+    # TODO(Sirius902) Drop once this alternate arrangement carries its own title
+    # instead of colliding with Lunatic Eyes.
     retitle "data/Music/Touhou 8 Imperishable Night/Lunatic Eyes ~ Invisible Full Moon/Touhou 8 - Lunatic Eyes ~ Invisible Full Moon.meta" \
       1 'Touhou 8 - Lunatic Eyes ~ Invisible Full Moon' \
       'Touhou 8 - Lunatic Eyes ~ Invisible Full Moon v2'

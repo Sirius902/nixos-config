@@ -19,10 +19,8 @@ final: _: {
       #include <unistd.h>
 
       int main(int argc, char **argv) {
-        /* One compiled shim is hardlinked to every name, so the wrapper to
-           exec is derived rather than baked in. /proc/self/exe resolves the
-           whole symlink chain from the profile, landing beside the wrapper
-           in the same store directory. */
+        /* Hardlinked under every bin/ name: resolve /proc/self/exe to locate
+           the sibling .<name>-env wrapper in the same store directory. */
         char self[4096];
         char target[4096];
         ssize_t len = readlink("/proc/self/exe", self, sizeof(self) - 1);
@@ -53,9 +51,8 @@ final: _: {
         unsetenv("LD_LIBRARY_PATH");
         unsetenv("GCONV_PATH");
         unsetenv("LOCPATH");
-        /* The kernel overwrites argv[0] with the script path when it runs a
-           shebang, so carrying it across takes a variable. A multi-call
-           binary like `nix` dispatches on it. */
+        /* Preserves argv[0] across the shebang exec (multi-call binaries like
+           `nix` dispatch on it). */
         if (argc > 0) {
           setenv("WRAP_FOR_STEAM_ARGV0", argv[0], 1);
         } else {
@@ -194,9 +191,8 @@ final: _: {
         $CC -Os -static -o "$out/bin/.wrap-for-steam" ${shim}
         for exe in ${pkg}/bin/*; do
           name=$(basename "$exe")
-          # A `bin/` entry that is not an executable file aborts makeWrapper,
-          # and the error names the merged profile rather than the package it
-          # came from.
+          # Skip non-executable bin/ entries so makeWrapper does not abort on
+          # the merged profile without naming the offending package.
           if [ ! -f "$exe" ] || [ ! -x "$exe" ]; then
             ln -s "$exe" "$out/bin/$name"
             continue

@@ -94,8 +94,7 @@ run() { # <verb> <name>
   systemctl "$1" "vm-$2.service" || die "see 'vm logs $2'"
 }
 
-# Kills the VM outright, as pulling its plug would. A clean stop waits for the
-# server to save, and a server still loading reads its console only once done.
+# Immediately terminates the VM without waiting for a graceful server save.
 kill_vm() {
   case $(state "$1") in
     inactive | failed)
