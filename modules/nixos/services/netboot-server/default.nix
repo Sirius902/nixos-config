@@ -8,8 +8,12 @@
   cfg = config.my.netbootServer;
 
   # aarch64 pkgs.ipxe builds arm64-efi and pkgsCross.gnu64 fails on x86-only
-  # syslinux; stock x86_64-linux ipxe substitutes directly from cache.nixos.org.
-  ipxeX86 = inputs.nixpkgs.legacyPackages.x86_64-linux.ipxe;
+  # syslinux; extract only the UEFI binary from stock x86_64-linux ipxe so
+  # cache.nixos.org supplies the input without retaining x86_64 syslinux in the
+  # Pi's runtime closure.
+  ipxeBinaryFile = pkgs.runCommandLocal cfg.ipxeBinary {} ''
+    install -Dm644 ${inputs.nixpkgs.legacyPackages.x86_64-linux.ipxe}/${cfg.ipxeBinary} $out
+  '';
 
   otherIpxeBinary =
     if cfg.ipxeBinary == "snp.efi"
@@ -160,7 +164,7 @@ in {
       before = ["dnsmasq.service"];
       requiredBy = ["dnsmasq.service"];
       path = [pkgs.coreutils];
-      restartTriggers = [ipxeX86 autoexecLocal autoexecRecovery cfg.ipxeBinary];
+      restartTriggers = [ipxeBinaryFile autoexecLocal autoexecRecovery cfg.ipxeBinary];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -168,7 +172,7 @@ in {
       script = ''
         install -d -m 0755 -o netboot -g netboot /run/netboot /run/netboot/tftp
 
-        ln -sfn ${ipxeX86}/${cfg.ipxeBinary} /run/netboot/tftp/.${cfg.ipxeBinary}.init
+        ln -sfn ${ipxeBinaryFile} /run/netboot/tftp/.${cfg.ipxeBinary}.init
         chown -h netboot:netboot /run/netboot/tftp/.${cfg.ipxeBinary}.init
         mv -Tf /run/netboot/tftp/.${cfg.ipxeBinary}.init /run/netboot/tftp/${cfg.ipxeBinary}
         rm -f /run/netboot/tftp/${otherIpxeBinary}
