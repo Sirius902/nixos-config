@@ -1,4 +1,4 @@
-nested_session_handling "descend"
+nested_session_handling "never"
 scroll_mode_sync false
 show_startup_tips false
 
