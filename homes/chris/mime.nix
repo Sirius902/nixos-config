@@ -7,7 +7,7 @@
   browser = "firefox.desktop";
   imageViewer = "org.gnome.Loupe.desktop";
   docViewer = "org.gnome.Papers.desktop";
-  mediaPlayer = "vlc.desktop";
+  mediaPlayer = "mpv.desktop";
   editor = "helix-ghostty.desktop";
   terminal = "ghostty-cwd.desktop";
   torrent = "transmission-gtk.desktop";

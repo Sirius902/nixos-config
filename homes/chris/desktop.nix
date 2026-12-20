@@ -88,6 +88,23 @@ in {
       '';
     };
 
+    programs.mpv = {
+      enable = true;
+      scripts = [pkgs.mpvScripts.mpris];
+      defaultProfiles = ["high-quality"];
+      config = {
+        hwdec = "auto-safe";
+        keep-open = true;
+        screenshot-dir = "~/Pictures/Screenshots";
+        sub-auto = "fuzzy";
+        video-sync = "display-resample";
+      };
+      scriptOpts.osc = {
+        audioonlyscreen = true;
+        timetotal = true;
+      };
+    };
+
     programs.obs-studio = {
       enable = true;
       plugins = [

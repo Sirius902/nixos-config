@@ -132,24 +132,6 @@ in {
       pkgs.mission-center
       pkgs.ntfs3g
       pkgs.papers
-      # TODO(Sirius902) Drop once VLC migrates from Qt 5 to Qt 6; Qt 5 predates
-      # Qt::ColorScheme and ignores org.freedesktop.appearance.color-scheme.
-      (pkgs.symlinkJoin {
-        name = "vlc-${pkgs.vlc.version}";
-        paths = [pkgs.vlc];
-        nativeBuildInputs = [pkgs.makeWrapper];
-        postBuild = ''
-          wrapProgram $out/bin/vlc \
-            --prefix QT_PLUGIN_PATH : "${pkgs.adwaita-qt}/${pkgs.qt5.qtbase.qtPluginPrefix}" \
-            --set QT_STYLE_OVERRIDE adwaita-dark
-          for desktop in ${pkgs.vlc}/share/applications/vlc*.desktop; do
-            name=$(basename "$desktop")
-            rm "$out/share/applications/$name"
-            substitute "$desktop" "$out/share/applications/$name" \
-              --replace-fail "${pkgs.vlc}" "$out"
-          done
-        '';
-      })
       pkgs.wl-clipboard
       pkgs.xclip
       pkgs.xwayland-satellite
