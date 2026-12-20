@@ -25,6 +25,7 @@ in {
             # Ghostty reuses any fallback font it has already loaded before asking
             # fontconfig, so whichever loads first would otherwise take every glyph it has.
             ++ lib.optionals isLinux ["DejaVu Sans Mono" "Noto Sans Mono CJK JP"];
+          clipboard-read = "deny";
         }
         // lib.optionalAttrs isDarwin {
           auto-update = "off";
