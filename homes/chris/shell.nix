@@ -45,6 +45,7 @@ in {
         ZSH_HELIX_STYLE_SELECTION='bg=#2d4f67'
         ZSH_HELIX_STYLE_PRIMARY_SELECTION='bg=#2d4f67'
         ZSH_HELIX_STYLE_SECONDARY_CURSOR='fg=#223249,bg=#7aa89f'
+        ZSH_HELIX_STYLE_JUMP_LABEL='fg=#ff5d62,bold'
         source "${pkgs.zsh-helix}/share/zsh-helix/zsh-helix.plugin.zsh"
         bindkey -M hx-normal 'Y' hx-yank-joined
         bindkey -M hx-select 'Y' hx-yank-joined
