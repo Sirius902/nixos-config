@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{
   programs.helix = {
     enable = true;
     defaultEditor = true;
@@ -12,9 +12,6 @@
       };
       keys.normal = {
         Y = "yank_joined";
-        # Stage/view diff hunks via lazygit; Helix has no builtin staging.
-        # https://github.com/helix-editor/helix/wiki/Recipes
-        C-g = [":write-all" ":insert-output lazygit >/dev/tty" ":redraw" ":reload-all"];
       };
       keys.select.Y = "yank_joined";
       # TODO(Sirius902) Enable sticky context once this is resolved.
@@ -29,6 +26,4 @@
       }
     ];
   };
-
-  home.packages = [pkgs.lazygit];
 }
