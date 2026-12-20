@@ -31,6 +31,7 @@ in {
 
     xdg.configFile."gcviewer/shader.wgsl".source = ./gcviewer-shader.wgsl;
 
+    # Proton's windows.media.speech looks for Vosk models under $XDG_CACHE_HOME/vosk.
     xdg.cacheFile."vosk/vosk-model-en-us-0.22-lgraph".source = pkgs.fetchzip {
       url = "https://alphacephei.com/vosk/models/vosk-model-en-us-0.22-lgraph.zip";
       hash = "sha256-GVheflRwix9PnQjIVFl1mkNRduaYRNvZGhTZaobTibY=";
