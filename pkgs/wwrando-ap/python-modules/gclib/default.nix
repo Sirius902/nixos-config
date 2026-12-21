@@ -18,11 +18,9 @@ buildPythonPackage (_: {
     hash = "sha256-1XSiaVYU8dlprur4VfaCW4gaIVMNfC7JdyYbvxZMEDQ=";
   };
 
-  postPatch = ''
-    substituteInPlace gclib/bunfoe.py \
-      --replace-fail "import dataclasses" "import dataclasses; from reprlib import recursive_repr" \
-      --replace-fail "@dataclasses._recursive_repr" "@recursive_repr()"
-  '';
+  patches = [
+    ./python-3.14.patch
+  ];
 
   build-system = [setuptools];
 
@@ -31,7 +29,13 @@ buildPythonPackage (_: {
     pillow
   ];
 
-  pythonImportsCheck = ["gclib"];
+  pythonImportsCheck = [
+    "gclib"
+    "gclib.bunfoe"
+    "gclib.j3d"
+    "gclib.jpa"
+    "gclib.jpc"
+  ];
 
   meta = {
     description = "Library for reading and writing GameCube file formats";

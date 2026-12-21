@@ -2,7 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  python313,
+  python3,
   copyDesktopItems,
   makeDesktopItem,
   makeShellWrapper,
@@ -25,7 +25,7 @@ stdenv.mkDerivation (finalAttrs: {
     ./loose-version.patch
   ];
 
-  pythonEnv = python313.withPackages (ps:
+  pythonEnv = python3.withPackages (ps:
     with ps; [
       appdirs
       certifi

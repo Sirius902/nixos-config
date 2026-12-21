@@ -1,11 +1,11 @@
 {
   wwrando,
   fetchFromGitHub,
-  python313,
+  python3,
   imagemagick,
   nix-update-script,
 }: let
-  gclib = python313.pkgs.callPackage ./python-modules/gclib {};
+  gclib = python3.pkgs.callPackage ./python-modules/gclib {};
 in
   wwrando.overrideAttrs (finalAttrs: prevAttrs: {
     pname = "wwrando-ap";
@@ -23,7 +23,7 @@ in
 
     patches = [];
 
-    pythonEnv = python313.withPackages (ps:
+    pythonEnv = python3.withPackages (ps:
       (with ps; [
         appdirs
         certifi
@@ -50,7 +50,10 @@ in
         substituteInPlace options/base_options.py \
           --replace-fail \
           "from dataclasses import fields, MISSING, Field, _recursive_repr, _FIELDS, _FIELD, asdict" \
-          "from dataclasses import fields, MISSING, Field, _FIELDS, _FIELD, asdict; from reprlib import recursive_repr; _recursive_repr = recursive_repr()"
+          "from dataclasses import fields, MISSING, Field, _FIELDS, _FIELD, asdict; from reprlib import recursive_repr; _recursive_repr = recursive_repr()" \
+          --replace-fail \
+          "hash=None, compare=True, metadata=None, kw_only=True)" \
+          "hash=None, compare=True, metadata=None, kw_only=True, doc=None)"
       '';
 
     prunePaths =

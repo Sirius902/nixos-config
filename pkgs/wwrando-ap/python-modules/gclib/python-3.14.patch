@@ -1,0 +1,122 @@
+From ad52a77997df4844fbedaade94a86f3182d2485b Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 22:03:48 -0800
+Subject: [PATCH] Support Python 3.14 annotations and dataclasses internals
+
+Python 3.13 removed dataclasses._recursive_repr, and Python 3.14 defers
+annotation evaluation (PEP 649) and adds a doc slot to dataclasses.Field.
+Read class annotations via annotationlib.get_annotations, initialize
+Field.doc, and build JParticle/J3D CHUNK_TYPES after class creation.
+
+Assisted-by: Antigravity (Gemini Neon)
+---
+ gclib/bunfoe.py |  7 +++++--
+ gclib/j3d.py    | 16 ++++++++--------
+ gclib/jpa.py    | 16 ++++++++--------
+ 3 files changed, 21 insertions(+), 18 deletions(-)
+
+diff --git a/gclib/bunfoe.py b/gclib/bunfoe.py
+index 6186087..691dd85 100644
+--- a/gclib/bunfoe.py
++++ b/gclib/bunfoe.py
+@@ -1,4 +1,6 @@
++import annotationlib
+ import dataclasses
++from reprlib import recursive_repr
+ from dataclasses import MISSING, InitVar
+ from enum import Enum
+ from typing import Any, BinaryIO, ClassVar, Self, Type, TypeVar, dataclass_transform
+@@ -55,6 +57,7 @@ class Field(dataclasses.Field):
+                       if metadata is None else
+                       types.MappingProxyType(metadata))
+     self.kw_only = kw_only
++    self.doc = None
+     self._field_type = None
+     
+     # Custom.
+@@ -65,7 +68,7 @@ class Field(dataclasses.Field):
+     self.bits = bits
+     self.assert_default = assert_default
+ 
+-  @dataclasses._recursive_repr
++  @recursive_repr()
+   def __repr__(self):
+     return ('Field('
+             f'name={self.name!r},'
+@@ -125,7 +128,7 @@ def fields(class_or_instance, include_ignored=False) -> tuple[Field, ...]:
+ 
+ def _process_class(cls, init, repr, eq, order, unsafe_hash, frozen,
+                    match_args, kw_only, slots, weakref_slot):
+-  cls_annotations = cls.__dict__.get('__annotations__', {})
++  cls_annotations = annotationlib.get_annotations(cls, format=annotationlib.Format.FORWARDREF)
+   for field_name, field_type in cls_annotations.items():
+     default = getattr(cls, field_name, MISSING)
+     if not isinstance(default, Field):
+diff --git a/gclib/j3d.py b/gclib/j3d.py
+index f9e7556..0d3c5ff 100644
+--- a/gclib/j3d.py
++++ b/gclib/j3d.py
+@@ -38,14 +38,6 @@ class J3D(GCLibFile):
+   anf1: ANF1 | None
+   vaf1: VAF1 | None
+   
+-  CHUNK_TYPES = {
+-    chunk_class.__name__: chunk_class
+-    for chunk_class in [
+-      chunk_class.__args__[0] if isinstance(chunk_class, UnionType) else chunk_class
+-      for chunk_class in __annotations__.values()
+-    ]
+-  }
+-  
+   def __init__(self, flexible_data = None):
+     super().__init__(flexible_data)
+     
+@@ -155,6 +147,14 @@ class J3D(GCLibFile):
+     fs.write_u32(data, 0xC, self.num_chunks)
+     fs.write_u32(data, 0x1C, self.bck_sound_data_offset)
+ 
++J3D.CHUNK_TYPES = {
++  chunk_class.__name__: chunk_class
++  for chunk_class in [
++    chunk_class.__args__[0] if isinstance(chunk_class, UnionType) else chunk_class
++    for chunk_class in J3D.__annotations__.values()
++  ]
++}
++
+ class BMD(J3D):
+   KNOWN_MAGICS = ["J3D2"]
+   KNOWN_FILE_TYPES = ["bmd2", "bmd3"]
+diff --git a/gclib/jpa.py b/gclib/jpa.py
+index e9ec1ad..19826f2 100644
+--- a/gclib/jpa.py
++++ b/gclib/jpa.py
+@@ -23,14 +23,6 @@ class JParticle:
+   # kfa1: list[KFA1]
+   tdb1: TDB1 | None
+   
+-  CHUNK_TYPES = {
+-    chunk_class.__name__: chunk_class
+-    for chunk_class in [
+-      chunk_class.__args__[0] if isinstance(chunk_class, UnionType) else chunk_class
+-      for chunk_class in __annotations__.values()
+-    ]
+-  }
+-  
+   def __init__(self, jpc_data, particle_offset, jpac_version: JPACVersion):
+     self.bsp1 = None
+     self.ssp1 = None
+@@ -131,6 +123,14 @@ class JParticle:
+       
+       # TODO: write back all header changes.
+ 
++JParticle.CHUNK_TYPES = {
++  chunk_class.__name__: chunk_class
++  for chunk_class in [
++    chunk_class.__args__[0] if isinstance(chunk_class, UnionType) else chunk_class
++    for chunk_class in JParticle.__annotations__.values()
++  ]
++}
++
+ class JParticle100(JParticle):
+   # bem1: BEM1
+   bsp1: BSP1
