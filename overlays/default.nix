@@ -527,15 +527,15 @@
 
   (final: prev: {
     croc = prev.croc.overrideAttrs (finalAttrs: prevAttrs: {
-      version = "11.7.4";
+      version = "11.7.5";
 
       src = prevAttrs.src.override {
         rev = null;
         tag = "v${finalAttrs.version}";
-        hash = "sha256-6ngRINhBJBmtDD/AGkhuHmGwUI1q6zTYULXJX7BGlBw=";
+        hash = "sha256-IMt8qjvrwxpj7SUP4W5SavWVSO4qiYnOtBtSlWO3NCM=";
       };
 
-      vendorHash = "sha256-z0mlWklq4CBFP9ZEg7wNs4Cg5Hf2LhxJq0AYZ/NSnBU=";
+      vendorHash = "sha256-Hbq9vJJp5jFlYMQdDiDvh64+szNiuwJ7qHlGh/YqtHU=";
 
       passthru =
         (prevAttrs.passthru or {})
