@@ -219,6 +219,10 @@
           final.openal-soft
         ];
 
+      cmakeBuildType = "Release";
+      dontStrip = false;
+      separateDebugInfo = true;
+
       passthru =
         (prevAttrs.passthru or {})
         // {
