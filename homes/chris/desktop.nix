@@ -114,7 +114,7 @@ in {
 
     home.packages = [
       (pkgs.discord-canary.override {withMoonlight = true;})
-      pkgs.ffmpeg-full
+      pkgs.ffmpeg
       (pkgs.ghidra.withExtensions (exts: [
         exts.gamecube-loader
         exts.xex-loader-wv
