@@ -9,9 +9,9 @@
   branch = "nixos-config";
 
   patches = [
-    # TODO(Sirius902) Drop once nixpkgs' gradle update script stops binding nixpkgs.
+    # Drop unused pkgs.path bind mount from gradle updateScript https://github.com/NixOS/nixpkgs/pull/605334
     {
-      file = ./gradle-drop-nixpkgs-bind.patch;
+      pr = 605334;
     }
   ];
 }
