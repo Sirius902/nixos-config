@@ -29,10 +29,6 @@
     (pkgs.discord-canary.override {withMoonlight = true;})
   ];
 
-  # Prebuild fontconfig caches for Nix fonts so buildFHSEnv apps (Discord) find
-  # fonts even though their FHS rootfs hides SteamOS's /usr/share/fonts.
-  fonts.fontconfig.enable = true;
-
   programs.firefox = {
     enable = true;
     policies = {
