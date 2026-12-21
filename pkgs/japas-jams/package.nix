@@ -8,13 +8,13 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "japas-jams";
-  version = "0-unstable-2026-12-17";
+  version = "0-unstable-2026-12-20";
 
   src = fetchFromGitHub {
     owner = "Japas-Jams";
     repo = "MM-Custom-Sequences";
-    rev = "b22e7abeaecc8c0f65a74e0f2ba6dbd212889612";
-    hash = "sha256-HcmMxfMf4D8rE6zDACvVIKYfVYUhaIyu/wdKUZX7ksQ=";
+    rev = "1642e4945c8d2d6377e047f40cf200c90c911087";
+    hash = "sha256-nQ2jJubV1eY5AHqls/w/MHK0pgj5uCME6Xnk+Sv+gGA=";
   };
 
   nativeBuildInputs = [
