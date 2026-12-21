@@ -146,11 +146,11 @@
 
   (final: prev: {
     rpcs3 = prev.rpcs3.overrideAttrs (prevAttrs: {
-      version = "0.0.44-unstable-2026-12-19";
+      version = "0.0.44-unstable-2026-12-20";
       src = prevAttrs.src.override {
         tag = null;
-        rev = "c2eb645911513ecfacdb97c0cdf04a190b27d289";
-        hash = "sha256-8p6/KtLO4opxncS1Fkcu2GTz4DrGFU5yvQWeOTE/YmE=";
+        rev = "291ceaf049480e54ccd23936c05811ef90934062";
+        hash = "sha256-SzuyfpF0oUVzrAVirGLRgdTIrc7dN3Lbo6Wn62TtkJs=";
       };
 
       # TODO(Sirius902) Drop once nixpkgs' rpcs3 installs udev rules with -m644 instead of -D.
