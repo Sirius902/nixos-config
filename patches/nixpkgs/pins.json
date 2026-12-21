@@ -1,4 +1,9 @@
 {
   "base": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
-  "spans": {}
+  "spans": {
+    "NixOS/nixpkgs:refs/pull/605334/head": {
+      "base": "82572994f2fcdc4f9e5b75a6c582e6a289039db0",
+      "head": "3ed1be844a9367cd7e97bc22293f0ac45f63fbf1"
+    }
+  }
 }
