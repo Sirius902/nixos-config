@@ -11,13 +11,14 @@
   _experimental-update-script-combinators,
   nix-update-script,
   taglistsFn ? lib.id,
+  withPdfViewer ? false,
 }: let
   taglists = taglistsFn (lib.mapAttrs (_: fetchurl) (
     builtins.fromJSON (builtins.readFile ./taglists.json)
   ));
 
   python = python3.withPackages (ps:
-    with ps; [
+    (with ps; [
       wxpython
       chardet
       lz4
@@ -26,12 +27,12 @@
       lxml
       packaging
       pyfiglet
-      pymupdf
       requests
       send2trash
       websocket-client
       reflink
-    ]);
+    ])
+    ++ lib.optional withPdfViewer ps.pymupdf);
 in
   stdenv.mkDerivation (finalAttrs: {
     pname = "wrye-bash";
