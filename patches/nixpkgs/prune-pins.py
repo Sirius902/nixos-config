@@ -32,18 +32,60 @@ def run(
     )
 
 
+def resolve_input_node(
+    nodes: dict[str, Any],
+    root_name: str,
+    entry: Any,
+    *,
+    visiting: frozenset[tuple[str, str]] = frozenset(),
+) -> str | None:
+    if isinstance(entry, str):
+        return entry
+    if not isinstance(entry, list) or not entry:
+        return None
+    current_name = root_name
+    for step in entry:
+        edge = (current_name, str(step))
+        if not isinstance(step, str) or edge in visiting:
+            return None
+        node = nodes.get(current_name)
+        if not isinstance(node, dict):
+            return None
+        inputs = node.get("inputs")
+        if not isinstance(inputs, dict):
+            return None
+        nxt = inputs.get(step)
+        resolved = resolve_input_node(nodes, root_name, nxt, visiting=visiting | {edge})
+        if resolved is None:
+            return None
+        current_name = resolved
+    return current_name
+
+
 def locked_nixpkgs_rev(lock_file: Path) -> str | None:
     if not lock_file.exists():
         return None
     lock: dict[str, Any] = json.loads(lock_file.read_text(encoding="utf-8"))
-    nodes = lock.get("nodes", {})
+    nodes = lock.get("nodes")
     root_name = lock.get("root", "root")
-    nixpkgs_key = nodes.get(root_name, {}).get("inputs", {}).get("nixpkgs")
-    if isinstance(nixpkgs_key, list):
-        nixpkgs_key = nixpkgs_key[-1] if nixpkgs_key else None
-    if not isinstance(nixpkgs_key, str):
+    if not isinstance(nodes, dict) or not isinstance(root_name, str):
         return None
-    rev = nodes.get(nixpkgs_key, {}).get("locked", {}).get("rev")
+    root = nodes.get(root_name)
+    if not isinstance(root, dict):
+        return None
+    inputs = root.get("inputs")
+    if not isinstance(inputs, dict):
+        return None
+    nixpkgs_key = resolve_input_node(nodes, root_name, inputs.get("nixpkgs"))
+    if nixpkgs_key is None:
+        return None
+    node = nodes.get(nixpkgs_key)
+    if not isinstance(node, dict):
+        return None
+    locked = node.get("locked")
+    if not isinstance(locked, dict):
+        return None
+    rev = locked.get("rev")
     return rev if isinstance(rev, str) else None
 
 

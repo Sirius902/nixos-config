@@ -314,9 +314,17 @@
 
             mypy = pkgs.runCommandLocal "mypy-check" {} ''
               export MYPY_CACHE_DIR="$(mktemp -d)"
-              ${mypyPython}/bin/mypy --config-file ${self}/mypy.ini ${self}
+              MYPYPATH=${self} ${mypyPython}/bin/mypy --config-file ${self}/mypy.ini ${self}
               touch $out
             '';
+
+            nixpkgs-patch-updater-tests =
+              pkgs.runCommandLocal "nixpkgs-patch-updater-tests" {
+                nativeBuildInputs = [pkgs.python3 pkgs.gitMinimal];
+              } ''
+                PYTHONPATH=${self} python3 -B -m unittest discover -s ${self}/patches/nixpkgs -p 'test_*.py' -v
+                touch $out
+              '';
 
             # Enforce the fetched patch conventions in docs/patches.md.
             patch-urls = pkgs.runCommandLocal "patch-urls-check" {} ''

@@ -84,18 +84,23 @@ and replays in list order (non-merge commits in reverse topological order):
 | `branch = "<name>"; against = "<ref>";`          | Commits since merge base with `<ref>`         |
 | `file = ./<name>.patch;`                         | `git am --3way <file>`                        |
 
-Tracked `pr`/`branch` spans follow force-pushes; if a tracked ref vanishes, its
-last recorded span in `pins.json` is reused (falling back to upstream if needed;
-vendor as `file` if neither serves the commits).
+Tracked `pr`/`branch` spans follow force-pushes and record stable fork-point
+spans in `pins.json`. If a tracked ref vanishes, a PR's synthetic merge ref
+disappears (on merge, close, or conflict), or a tracked branch merges into its
+comparison ref before reaching `nixos-unstable`, the updater reuses the
+recorded span or recovers the pre-merge base via the GitHub PR API and merge
+history (falling back to upstream if needed; vendor as `file` if neither serves
+the commits).
 
 ### Commands and retention
 
 ```console
-$ just update-nixpkgs          # replay patches onto nixos-unstable and push
-$ just update                  # runs update-nixpkgs, flake update --refresh, and package updates
-$ SKIP_NIXPKGS=1 just update   # skip nixpkgs branch replay
+$ just update-nixpkgs --dry-run # resolve and replay locally without pushing
+$ just update-nixpkgs           # replay patches onto nixos-unstable and push
+$ just update                   # runs update-nixpkgs, flake update --refresh, and package updates
+$ SKIP_NIXPKGS=1 just update    # skip nixpkgs branch replay
 $ just prune-nixpkgs-pins --dry-run
-$ just prune-nixpkgs-pins      # keep newest NIXOS_CONFIG_PIN_KEEP (default: 30) tags
+$ just prune-nixpkgs-pins       # keep newest NIXOS_CONFIG_PIN_KEEP (default: 30) tags
 ```
 
 - Object cache lives in `~/.cache/nixos-config/nixpkgs` (override via

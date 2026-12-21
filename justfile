@@ -34,8 +34,8 @@ update: update-nixpkgs
     {{ NIX }} run ".#update"
 
 [group("repo")]
-update-nixpkgs:
-    ./patches/nixpkgs/update.py
+update-nixpkgs *FLAGS:
+    ./patches/nixpkgs/update.py "$@"
 
 [group("repo")]
 prune-nixpkgs-pins *FLAGS:
