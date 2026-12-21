@@ -10,6 +10,7 @@
   ];
 
   environment.systemPackages = [
+    pkgs.croc
     pkgs.ghostty.terminfo
     pkgs.helix
     pkgs.htop

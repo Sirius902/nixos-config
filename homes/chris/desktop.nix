@@ -114,7 +114,6 @@ in {
     };
 
     home.packages = [
-      pkgs.croc
       (pkgs.discord-canary.override {withMoonlight = true;})
       pkgs.ffmpeg-full
       (pkgs.ghidra.withExtensions (exts: [

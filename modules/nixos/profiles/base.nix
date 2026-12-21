@@ -65,6 +65,7 @@
   programs.git.enable = true;
   programs.nh.enable = true;
   environment.systemPackages = [
+    pkgs.croc
     (
       if config.my.desktop.enable or false
       then pkgs.fastfetch

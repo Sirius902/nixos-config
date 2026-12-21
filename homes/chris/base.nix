@@ -16,6 +16,7 @@
   ];
 
   home.packages = [
+    pkgs.croc
     pkgs.fzf
     pkgs.jq
     pkgs.just
