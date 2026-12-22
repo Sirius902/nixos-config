@@ -88,14 +88,17 @@ in {
 
         [idle.behavior.lock]
         enabled = true
+        action = "lock"
         timeout = 300.0
 
         [idle.behavior.screen-off]
         enabled = true
+        action = "screen_off"
         timeout = 300.0
 
         [idle.behavior.lock-and-suspend]
         enabled = true
+        action = "lock_and_suspend"
         timeout = 900.0
 
         [audio]
