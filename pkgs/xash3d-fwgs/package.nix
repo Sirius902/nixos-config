@@ -38,8 +38,8 @@ in
     src = fetchFromGitHub {
       owner = "FWGS";
       repo = "xash3d-fwgs";
-      rev = "ef0b97aaf35f786156550a3cd7aa0fe81c61640b";
-      hash = "sha256-Gg90ZWzN75aYf5UVhbYXeIlI61Uhx+XM69sp9n4RQhU=";
+      rev = "833df889073b25503f912d85bd030256873f96da";
+      hash = "sha256-5ypekWJ4RxcktgnEjmQug/2tYd1vtmDKiQFGoKzWRJc=";
       postCheckout = ''
         cd $out/3rdparty
         git submodule update --init --recursive \
