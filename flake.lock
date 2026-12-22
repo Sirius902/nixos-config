@@ -167,11 +167,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795545821,
-        "narHash": "sha256-PQpbJe7ERtblIDcnCuy4uD5mdeYWOyXtEgnk6yyUjTA=",
+        "lastModified": 1797958392,
+        "narHash": "sha256-Nkw/EUx+Gt8I23bBv9G3RtGpOMJVQ73r0AdtzyyHLdk=",
         "ref": "refs/heads/main",
-        "rev": "fa4887948f309d3d52a225cac48719a10e8b3022",
-        "revCount": 92,
+        "rev": "67742fcce58ff87f1488920c57cb6a5b4afac455",
+        "revCount": 96,
         "type": "git",
         "url": "ssh://git@github.com/Sirius902/nixos-secrets"
       },
