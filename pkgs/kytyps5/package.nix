@@ -174,7 +174,6 @@ in
     cmakeFlags =
       [
         (lib.cmakeBool "KYTY_BUILD_LAUNCHER" false)
-        (lib.cmakeBool "FETCHCONTENT_FULLY_DISCONNECTED" true)
       ]
       ++ lib.mapAttrsToList (name: src: lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_${lib.toUpper name}" "${src}") (removeAttrs fetchContentSources ["zarchive_source"]);
 

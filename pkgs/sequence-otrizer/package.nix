@@ -97,7 +97,6 @@ in {
     ];
 
   cmakeFlags = [
-    (lib.cmakeBool "FETCHCONTENT_FULLY_DISCONNECTED" true)
     (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_LIBULTRASHIP" "${libultraship}")
     # libultraship's vendored nlohmann-json asks for cmake 3.1, below the 3.5
     # floor cmake 4 enforces.

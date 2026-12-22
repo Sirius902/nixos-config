@@ -142,7 +142,6 @@ in
     cmakeFlags =
       [
         (lib.cmakeBool "KYTY_BUILD_LAUNCHER" false)
-        (lib.cmakeBool "FETCHCONTENT_FULLY_DISCONNECTED" true)
         # Zydis and zycore still declare a CMake minimum below 3.10, deprecated since CMake 4.
         (lib.cmakeFeature "CMAKE_POLICY_VERSION_MINIMUM" "3.10")
         # The fork's own release flags (build-linux.sh); it requires an AVX2 CPU.

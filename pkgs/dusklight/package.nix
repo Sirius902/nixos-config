@@ -383,7 +383,6 @@ in
         # the lookup has to stay disabled for the source dir below to be reached
         # at all.
         (lib.cmakeBool "CMAKE_DISABLE_FIND_PACKAGE_Tracy" true)
-        (lib.cmakeBool "FETCHCONTENT_FULLY_DISCONNECTED" true)
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_CXXOPTS" "${cxxopts.src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_JSON" "${nlohmann_json.src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_MINIZ" "${miniz-src}")
