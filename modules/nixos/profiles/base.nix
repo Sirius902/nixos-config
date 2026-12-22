@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  options,
   pkgs,
   ...
 }: {
@@ -28,10 +29,17 @@
         directory = "/etc/NetworkManager/system-connections";
         mode = "0700";
       }
-      "/etc/ssh"
     ];
     files = ["/etc/machine-id"];
   };
+
+  # Keep host keys in /persist directly instead of bind-mounting /etc/ssh:
+  # impermanence mounts /etc/ssh in stage 2, after initrd activation has already
+  # run sops-nix (setupSecretsForUsers) and populated /etc/ssh/* (sshd_config,
+  # authorized_keys.d).
+  services.openssh.hostKeys = lib.mkDefault (
+    map (k: k // {path = "/persist" + k.path;}) options.services.openssh.hostKeys.default
+  );
 
   nix.settings.trusted-users = ["@wheel"];
 
