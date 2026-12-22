@@ -1,5 +1,8 @@
 {pkgs, ...}: {
   imports = [./base.nix];
 
-  home.packages = [pkgs.wrye-bash];
+  home.packages = [
+    pkgs.loot
+    pkgs.wrye-bash
+  ];
 }
