@@ -8,6 +8,7 @@
     ./standard.nix
     ../desktop.nix
     ../gaming.nix
+    ../librepods.nix
     ../virtualization.nix
     ../gpu.nix
     ../vfio.nix
