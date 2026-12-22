@@ -11,6 +11,7 @@
 
   environment.systemPackages = [
     pkgs.croc
+    pkgs.disko
     pkgs.ghostty.terminfo
     pkgs.helix
     pkgs.htop

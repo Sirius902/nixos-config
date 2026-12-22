@@ -13,6 +13,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
@@ -71,6 +75,11 @@
 
           iso = self.lib.nixosSystem {
             host = "iso";
+            setHostName = false;
+          };
+
+          kexec = self.lib.nixosSystem {
+            host = "kexec";
             setHostName = false;
           };
 
