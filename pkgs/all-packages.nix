@@ -56,6 +56,7 @@
   dusklight-cosmetics = pkgs.callPackage ./dusklight/mods/cosmetics.nix {};
 
   wrye-bash = pkgs.callPackage ./wrye-bash/package.nix {};
+  loot = pkgs.callPackage ./loot/package.nix {};
 
   tes3mp = pkgs.callPackage ./tes3mp/package.nix {};
   tes3mp-server = (pkgs.callPackage ./tes3mp/package.nix {buildServer = true;}).overrideAttrs (prevAttrs: {
