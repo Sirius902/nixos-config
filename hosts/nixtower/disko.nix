@@ -145,7 +145,10 @@
         };
         home = {
           type = "zfs_fs";
-          mountpoint = "/home";
+          options = {
+            canmount = "off";
+            mountpoint = "/home";
+          };
         };
         "home/chris" = {
           type = "zfs_fs";
@@ -176,16 +179,13 @@
       rootFsOptions = {
         acltype = "posix";
         atime = "off";
+        canmount = "off";
         compression = "zstd";
         dnodesize = "auto";
-        mountpoint = "/media/data";
+        mountpoint = "none";
         xattr = "sa";
       };
-      mountpoint = "/media/data";
       datasets = {
-        __root.postMountHook = ''
-          chown 1000:100 ${lib.escapeShellArg "${config.disko.rootMountPoint}/media/data"}
-        '';
         reserved = {
           type = "zfs_fs";
           options = {
@@ -231,10 +231,8 @@
 
     # Native ZFS datasets are mounted by zfs-mount.service; suppress disko's
     # fstab entries so systemd .mount units don't race `zfs mount -a`.
-    "/home".enable = false;
     "/home/chris".enable = false;
     "/home/chris/.cache".enable = false;
-    "/media/data".enable = false;
     "/media/steam".enable = false;
     "/media/steam/steamapps/compatdata".enable = false;
     "/media/steam/steamapps/shadercache".enable = false;
