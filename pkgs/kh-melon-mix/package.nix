@@ -10,13 +10,13 @@
 }:
 melonds.overrideAttrs (prevAttrs: {
   pname = "kh-melon-mix";
-  version = "0.9.3-unstable-2026-10-16";
+  version = "0.9.3-unstable-2026-12-22";
 
   src = fetchFromGitHub {
     owner = "vitor251093";
     repo = "KHMelonMix";
-    rev = "e3709887c119de7963ff05d231c774e39b836aca";
-    hash = "sha256-0yPsTq+YXQvVIquEWy+ukvbiIUxAZ/y+WyWiG5C3moY=";
+    rev = "1caf9fba2fcb2f9489b0a6a2b8d05754e2721bc7";
+    hash = "sha256-l48TpvPOlyKfenASOazmyHESso1qT83la/IyuHJ1cq0=";
   };
 
   nativeBuildInputs =
