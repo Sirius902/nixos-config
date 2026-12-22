@@ -34,7 +34,13 @@ in {
         package = pkgs.pop-icon-theme;
         name = "Pop";
       };
-      settings.cursor.size = 16;
+      settings = {
+        appearance = {
+          scheme = "Kanagawa";
+          theme_mode = "dark";
+        };
+        cursor.size = 16;
+      };
     };
 
     services.gvfs.enable = true;

@@ -25,6 +25,15 @@ in {
   };
 
   config = lib.mkIf (cfg.enable && isLinux) {
+    xdg = {
+      userDirs = {
+        enable = true;
+        createDirectories = true;
+        projects = "${config.home.homeDirectory}/Dev";
+      };
+      configFile."user-dirs.dirs".force = true;
+    };
+
     dconf.settings."org/virt-manager/virt-manager/connections" = lib.mkIf (osConfig.programs.virt-manager.enable or false) {
       autoconnect = ["qemu:///system"];
       uris = ["qemu:///system"];
