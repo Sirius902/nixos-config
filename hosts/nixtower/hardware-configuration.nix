@@ -16,52 +16,6 @@
   boot.kernelModules = ["kvm-intel"];
   boot.extraModulePackages = [];
 
-  fileSystems."/" = {
-    fsType = "tmpfs";
-    options = ["mode=0755" "size=20%"];
-  };
-
-  fileSystems."/nix" = {
-    device = "zroot/nix";
-    fsType = "zfs";
-  };
-
-  fileSystems."/var/lib" = {
-    device = "zroot/var/lib";
-    fsType = "zfs";
-    neededForBoot = true;
-  };
-
-  fileSystems."/var/log" = {
-    device = "zroot/var/log";
-    fsType = "zfs";
-    neededForBoot = true;
-  };
-
-  fileSystems."/var/cache" = {
-    device = "zroot/var/cache";
-    fsType = "zfs";
-    neededForBoot = true;
-  };
-
-  fileSystems."/var/tmp" = {
-    device = "zroot/var/tmp";
-    fsType = "zfs";
-    neededForBoot = true;
-  };
-
-  fileSystems."/persist" = {
-    device = "zroot/persist";
-    fsType = "zfs";
-    neededForBoot = true;
-  };
-
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/741B-48DE";
-    fsType = "vfat";
-    options = ["fmask=0077" "dmask=0077"];
-  };
-
   # Enables DHCP on each ethernet and wireless interface. In case of scripted networking
   # (the default) this is the recommended approach. When using systemd-networkd it's
   # still possible to use this option, but it's recommended to use it in conjunction
