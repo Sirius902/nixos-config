@@ -1,5 +1,6 @@
 [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMxehoOZ8BgRGnr6PY40nhRPo71yeQvaGbbZq3QXpX/6 chris"
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID4D4X26sYQrvpabAIizXIWzAZoYrhNtvotEz6/3ts7N chris@nixtower"
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEVuyIe1qY7MwAYWKTzvyw2vV32xSHGw3gdgfL5LF5Yh chris@winlee"
   "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNZ/75xSxabkX/jQ2vkeN9+YLEmhOa8ts02knstxzcfZWBt/nppq9wT2JdFj7Gb8j265Tq3k9WhNdt0Zoz2cZ7o= Tralsebook-V2@secretive.Tralsebook-V2.local"
   "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBI0kg9w+Xg5bVP2+AEob242RgrL41pnmqTtHKV8ij4oQVV+tM3CqPNcMpXh/GmnmuCvXn0yRfEW0KtvSfHs9BWY= Seriously@secretive.The-Rekening.local"
