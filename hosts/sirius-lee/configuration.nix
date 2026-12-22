@@ -26,7 +26,6 @@
     gpu = "amdgpu";
   };
 
-  services.flatpak.enable = true;
   my.librepods.enable = true;
   services.displayManager.noctalia-greeter.passwordlessSyncUsers = ["chris"];
 

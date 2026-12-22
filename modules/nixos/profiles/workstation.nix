@@ -22,7 +22,6 @@
   my.secureBoot.enable = lib.mkDefault true;
 
   services.tailscale.enable = lib.mkDefault true;
-  services.flatpak.enable = lib.mkDefault false;
   services.ratbagd.enable = lib.mkDefault true;
 
   # For wgnord
