@@ -18,13 +18,15 @@
     };
   };
 in {
-  home = {
-    packages = [
-      pkgs.dusklight
-      pkgs.dusklight-ap
-    ];
-    file = modLinks.homeFile;
-  };
+  config = lib.mkIf (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.dusklight) {
+    home = {
+      packages = [
+        pkgs.dusklight
+        pkgs.dusklight-ap
+      ];
+      file = modLinks.homeFile;
+    };
 
-  xdg.dataFile = modLinks.dataFile;
+    xdg.dataFile = modLinks.dataFile;
+  };
 }
