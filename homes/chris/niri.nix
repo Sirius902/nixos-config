@@ -291,6 +291,10 @@ in {
             Mod+Shift+S     { screenshot-window; }
             Mod+Ctrl+S      { screenshot-screen; }
 
+            // Brightness
+            XF86MonBrightnessUp   allow-when-locked=true { spawn "noctalia" "msg" "brightness-up"; }
+            XF86MonBrightnessDown allow-when-locked=true { spawn "noctalia" "msg" "brightness-down"; }
+
             // Audio / Media
             XF86AudioRaiseVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-up"; }
             XF86AudioLowerVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-down"; }
