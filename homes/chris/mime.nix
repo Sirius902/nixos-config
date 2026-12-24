@@ -107,7 +107,9 @@ in {
       noDisplay = true;
     };
 
-    xdg.mimeApps = {
+    xdg.mimeApps = let
+      inherit (config.chris.desktop) minimal;
+    in {
       enable = true;
       defaultApplications =
         {
@@ -116,21 +118,28 @@ in {
           "x-scheme-handler/http" = browser;
           "x-scheme-handler/https" = browser;
 
-          "application/pdf" = docViewer;
-          "image/vnd.djvu" = docViewer;
-          "application/x-cbz" = docViewer;
-          "application/x-cbr" = docViewer;
+          "application/pdf" =
+            if minimal
+            then browser
+            else docViewer;
 
           "x-scheme-handler/terminal" = terminal;
           "application/x-terminal-emulator" = terminal;
-
-          "x-scheme-handler/magnet" = torrent;
-          "application/x-bittorrent" = torrent;
         }
         // lib.genAttrs imageTypes (_: imageViewer)
         // lib.genAttrs textTypes (_: editor)
-        // lib.genAttrs videoTypes (_: mediaPlayer)
-        // lib.genAttrs audioTypes (_: mediaPlayer);
+        // lib.optionalAttrs (!minimal) (
+          {
+            "image/vnd.djvu" = docViewer;
+            "application/x-cbz" = docViewer;
+            "application/x-cbr" = docViewer;
+
+            "x-scheme-handler/magnet" = torrent;
+            "application/x-bittorrent" = torrent;
+          }
+          // lib.genAttrs videoTypes (_: mediaPlayer)
+          // lib.genAttrs audioTypes (_: mediaPlayer)
+        );
     };
   };
 }
