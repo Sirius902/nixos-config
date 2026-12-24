@@ -175,12 +175,12 @@
 
   (final: prev: {
     shadps4 = prev.shadps4.overrideAttrs (prevAttrs: {
-      version = "0.21.0-unstable-2026-12-17";
+      version = "0.22.0-unstable-2026-12-24";
 
       src = prevAttrs.src.override {
         tag = null;
-        rev = "620a7e1348746cca129265ced1e489e5c127bc5a";
-        hash = "sha256-mJmORB1l+H1fUZO6KecxCdJ+wdO5nccXw1vVbMhR/hQ=";
+        rev = "b485cad3dd86951fae0f336c22655fc5d8cfd539";
+        hash = "sha256-y2BXlO+nQwA73eVfWWvK100Rmrp5BfqcDgIhmil3j9c=";
 
         postCheckout = ''
           cd "$out"
