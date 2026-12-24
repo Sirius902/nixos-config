@@ -145,7 +145,6 @@ in {
       pkgs.libreoffice
       pkgs.loupe
       pkgs.mission-center
-      pkgs.ntfs3g
       pkgs.papers
       pkgs.wl-clipboard
       pkgs.xclip
