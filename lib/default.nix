@@ -31,6 +31,37 @@ in {
         ++ extraModules;
     };
 
+  auroraNixosSystem = {
+    host,
+    setHostName ? true,
+    extraModules ? [],
+  }:
+    inputs.aurora.inputs.nixpkgs.lib.nixosSystem {
+      specialArgs = {inherit inputs;};
+      modules =
+        [
+          inputs.aurora.inputs.apple-silicon.nixosModules.default
+          inputs.aurora.nixosModules.default
+          inputs.aurora.nixosModules.installed
+          (../. + "/hosts/${host}/configuration.nix")
+
+          ({lib, ...}: {
+            networking.hostName = lib.mkIf setHostName host;
+            nix.settings.experimental-features = ["nix-command" "flakes"];
+            nixpkgs = {
+              overlays =
+                [
+                  inputs.aurora.inputs.apple-silicon.overlays.default
+                  inputs.aurora.overlays.default
+                ]
+                ++ nixpkgsConfig.overlays;
+              inherit (nixpkgsConfig) config;
+            };
+          })
+        ]
+        ++ extraModules;
+    };
+
   darwinSystem = {
     host,
     extraModules ? [],

@@ -39,6 +39,9 @@
       url = "github:nix-darwin/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Keep Aurora's own nixpkgs lock so its kernel, Mesa, audio, and Steam hit
+    # pkgs.aurorasilicon.org/nixos-aurora/cache.
+    aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";
     ssnpkgs = {
       url = "github:ssoudan/ssnpkgs";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -67,6 +70,10 @@
 
           nixtower = self.lib.nixosSystem {
             host = "nixtower";
+          };
+
+          nixybingus = self.lib.auroraNixosSystem {
+            host = "nixybingus";
           };
 
           hee-ho = self.lib.nixosSystem {
