@@ -20,6 +20,17 @@ in {
     }
     (lib.mkIf (cfg == "amd") {
       services.xserver.videoDrivers = ["amdgpu"];
+
+      boot.kernelPatches = [
+        {
+          name = "amdgpu-dc-create-plane-state-preemption";
+          patch = ../../patches/linux/amdgpu-dc-create-plane-state-preemption.patch;
+        }
+        {
+          name = "amdgpu-remove-phantom-streams-without-plane";
+          patch = ../../patches/linux/amdgpu-remove-phantom-streams-without-plane.patch;
+        }
+      ];
     })
     (lib.mkIf (cfg == "nvidia") {
       services.xserver.videoDrivers = ["nvidia"];
