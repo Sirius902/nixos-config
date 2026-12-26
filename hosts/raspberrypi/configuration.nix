@@ -4,6 +4,7 @@
   ...
 }: {
   imports = [
+    ./disko.nix
     ./hardware-configuration.nix
     ../../modules/nixos/profiles/base.nix
     ../../modules/nixos/raspberry-pi.nix
@@ -22,10 +23,6 @@
       "00:e0:4c:68:4d:10" # hee-ho enp7s0
     ];
   };
-
-  # FAT32 has no journal and Linux never needs /boot/firmware after U-Boot
-  # hands off; don't drop a headless Pi into emergency mode on a dirty bit.
-  fileSystems."/boot/firmware".options = ["nofail"];
 
   networking.hostId = "4786fd98";
   networking.modemmanager.enable = false;
