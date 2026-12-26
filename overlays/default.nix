@@ -425,12 +425,12 @@
         hash = "sha256-ZyeLpAXFDGhuAd55hOZSEdaBEI3yuuJgUwgqVS7YkdA=";
       };
     in {
-      version = "2609b-unstable-2026-12-24";
+      version = "2609b-unstable-2026-12-25";
 
       src = prevAttrs.src.override {
         tag = null;
-        rev = "232654f2b72d27f84bd72951233a5c822f126ee2";
-        hash = "sha256-TYVqs8gVXKrEysecAYnJOgMOCW7xh8hCMnwxHsZAHWg=";
+        rev = "8ba73d29adb4008f6e36547451da2214c640f699";
+        hash = "sha256-xgsIJRSgvoW/ddCrRrfBB6oGoIv9t4XH8xwNIGIxgtw=";
 
         leaveDotGit = false;
         postFetch = ''
