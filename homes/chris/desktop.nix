@@ -96,7 +96,6 @@ in {
       pkgs.imhex
       pkgs.inkscape
       pkgs.intellij-idea
-      pkgs.keepassxc
       pkgs.keymapp
       pkgs.krita
       pkgs.popsicle
