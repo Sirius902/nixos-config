@@ -183,6 +183,8 @@
               (lib.filterAttrs (_: lib.isDerivation) (pkg.passthru.tests or {}))
           )
           (lib.filterAttrs (_: p: p.meta.available or true) ourPackages);
+        diskoHosts = lib.filterAttrs (_: c: c.options ? disko && c.config.disko.devices.disk != {}) self.nixosConfigurations;
+        diskoHostsForSystem = lib.filterAttrs (_: c: c.pkgs.stdenv.hostPlatform.system == system) diskoHosts;
         mypyPython = pkgs.python3.withPackages (ps: [ps.mypy ps.httpx ps.mpyq]);
         updateApp = let
           mkUpdate = attr: drv:
@@ -303,17 +305,34 @@
 
         checks =
           packageTests
+          // lib.optionalAttrs (diskoHostsForSystem != {}) {
+            disko-scripts = pkgs.linkFarm "disko-scripts" (
+              lib.mapAttrsToList (name: c: {
+                inherit name;
+                path =
+                  if c.config.disko.checkScripts
+                  then c.config.system.build.destroyFormatMount
+                  else
+                    (c.extendModules {
+                      modules = [{disko.checkScripts = lib.mkForce true;}];
+                    }).config.system.build.destroyFormatMount;
+              })
+              diskoHostsForSystem
+            );
+          }
           // {
             deadnix = pkgs.runCommandLocal "deadnix-check" {} ''
               ${lib.getExe pkgs.deadnix} --fail ${self}
               touch $out
             '';
 
-            # `nix flake check` skips these outputs as unknown. Only their
-            # drvPaths are written, so the check doesn't build their closures.
+            # `nix flake check` skips darwin/home outputs and only evaluates
+            # nixos toplevels. Writing drvPaths checks evaluation without
+            # building full closures.
             eval-configurations = pkgs.writeText "eval-configurations" (builtins.unsafeDiscardStringContext (lib.concatLines (
               lib.mapAttrsToList (_: c: c.config.system.build.toplevel.drvPath) self.darwinConfigurations
               ++ lib.mapAttrsToList (_: c: c.activationPackage.drvPath) self.homeConfigurations
+              ++ lib.mapAttrsToList (_: c: c.config.system.build.destroyFormatMount.drvPath) diskoHosts
             )));
 
             formatting = pkgs.runCommandLocal "formatting-check" {} ''
