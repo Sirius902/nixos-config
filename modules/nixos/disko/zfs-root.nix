@@ -27,9 +27,28 @@ in {
       default = "10G";
       description = "Refreservation for zroot/reserved.";
     };
+
+    protectedDisks = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options = {
+          device = lib.mkOption {
+            type = lib.types.str;
+            description = "Disk device path (by-id).";
+          };
+          pool = lib.mkOption {
+            type = lib.types.str;
+            description = "ZFS pool name.";
+          };
+        };
+      });
+      default = {};
+      description = "Whole-disk ZFS data disks left untouched by OS reinstalls.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
+    boot.zfs.extraPools = lib.unique (map (d: d.pool) (lib.attrValues cfg.protectedDisks));
+
     disko.checkScripts = lib.mkDefault true;
 
     disko.devices = {
@@ -38,32 +57,47 @@ in {
         mountOptions = ["mode=0755" "size=20%"];
       };
 
-      disk.main = {
-        type = "disk";
-        inherit (cfg) device;
-        content = {
-          type = "gpt";
-          partitions = {
-            esp = {
-              size = cfg.espSize;
-              type = "EF00";
-              content = {
-                type = "filesystem";
-                format = "vfat";
-                mountpoint = "/boot";
-                mountOptions = ["fmask=0077" "dmask=0077"];
-              };
-            };
-            zfs = {
-              size = "100%";
-              content = {
-                type = "zfs";
-                pool = "zroot";
+      disk =
+        {
+          main = {
+            type = "disk";
+            inherit (cfg) device;
+            content = {
+              type = "gpt";
+              partitions = {
+                esp = {
+                  size = cfg.espSize;
+                  type = "EF00";
+                  content = {
+                    type = "filesystem";
+                    format = "vfat";
+                    mountpoint = "/boot";
+                    mountOptions = ["fmask=0077" "dmask=0077"];
+                  };
+                };
+                zfs = {
+                  size = "100%";
+                  content = {
+                    type = "zfs";
+                    pool = "zroot";
+                  };
+                };
               };
             };
           };
-        };
-      };
+        }
+        # Omit gpt: disko relabels GPT partitions even with destroy = false and
+        # only skips zpool create -f on whole-disk PTUUID.
+        // lib.mapAttrs (_: d: {
+          type = "disk";
+          inherit (d) device;
+          destroy = false;
+          content = {
+            type = "zfs";
+            inherit (d) pool;
+          };
+        })
+        cfg.protectedDisks;
 
       zpool.zroot = {
         type = "zpool";

@@ -8,26 +8,13 @@
   my.disko.zfsRoot = {
     enable = true;
     device = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_2TB_S7KHNU0X836333K";
+    protectedDisks.secondary = {
+      device = "/dev/disk/by-id/nvme-WDBRPG0010BNC-WRSN_193607A0094A";
+      pool = "data";
+    };
   };
 
-  boot.zfs.extraPools = ["data"];
-
   disko.devices = {
-    disk.secondary = {
-      type = "disk";
-      device = "/dev/disk/by-id/nvme-WDBRPG0010BNC-WRSN_193607A0094A";
-      content = {
-        type = "gpt";
-        partitions.zfs = {
-          size = "100%";
-          content = {
-            type = "zfs";
-            pool = "data";
-          };
-        };
-      };
-    };
-
     zpool.data = {
       type = "zpool";
       options = {

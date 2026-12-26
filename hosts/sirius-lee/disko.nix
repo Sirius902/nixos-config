@@ -8,26 +8,13 @@
   my.disko.zfsRoot = {
     enable = true;
     device = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_4TB_S7KGNU0Y601621X";
+    protectedDisks.secondary = {
+      device = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_4TB_S7KGNJ0X156190Y";
+      pool = "futomaki";
+    };
   };
 
-  boot.zfs.extraPools = ["futomaki"];
-
   disko.devices = {
-    disk.secondary = {
-      type = "disk";
-      device = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_4TB_S7KGNJ0X156190Y";
-      content = {
-        type = "gpt";
-        partitions.zfs = {
-          size = "100%";
-          content = {
-            type = "zfs";
-            pool = "futomaki";
-          };
-        };
-      };
-    };
-
     zpool.futomaki = {
       type = "zpool";
       options = {
