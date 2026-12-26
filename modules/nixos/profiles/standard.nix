@@ -10,6 +10,7 @@
   ];
 
   boot.loader.systemd-boot.enable = lib.mkDefault true;
+  boot.loader.systemd-boot.configurationLimit = lib.mkDefault 25;
   boot.loader.efi.canTouchEfiVariables = true;
 
   services.zfs.autoScrub.enable = true;

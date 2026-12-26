@@ -12,7 +12,6 @@
     ramGiB = 32;
   };
 
-  boot.loader.limine.maxGenerations = 25;
   boot.kernelModules = ["nct6775"];
   # Suppress Rocket Lake CPU M.2 slot (0000:00:06.0) + 990 PRO ASPM AER spam.
   boot.kernelParams = ["pcie_aspm=off"];
@@ -26,7 +25,6 @@
 
   my.librepods.enable = true;
   services.displayManager.noctalia-greeter.passwordlessSyncUsers = ["chris"];
-
 
   programs.zsh.enable = true;
 
