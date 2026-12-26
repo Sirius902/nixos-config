@@ -55,8 +55,14 @@
   };
   security.sudo.enable = false;
 
-  # Must be enabled due to https://github.com/tailscale/tailscale/issues/4254.
-  services.resolved.enable = lib.mkIf config.services.tailscale.enable true;
+  services.resolved = {
+    # Must be enabled due to https://github.com/tailscale/tailscale/issues/4254.
+    enable = lib.mkIf config.services.tailscale.enable true;
+    settings.Resolve = lib.mkIf config.services.resolved.enable {
+      LLMNR = lib.mkDefault false;
+      MulticastDNS = lib.mkDefault false;
+    };
+  };
 
   # Keep the OOM-killer off the remote-access path under memory pressure (sshd
   # is already -1000).

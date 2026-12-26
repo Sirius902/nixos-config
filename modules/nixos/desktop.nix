@@ -53,7 +53,10 @@ in {
           environment.GIO_USE_VFS = "local";
         })
       config.home-manager.users;
-    services.avahi.enable = lib.mkDefault true;
+    services.avahi = {
+      enable = lib.mkDefault true;
+      nssmdns4 = lib.mkIf config.services.avahi.enable (lib.mkDefault true);
+    };
 
     i18n.inputMethod = {
       enable = true;
