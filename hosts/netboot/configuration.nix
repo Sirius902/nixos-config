@@ -21,20 +21,6 @@ in {
     ../../modules/nixos/profiles/installer.nix
   ];
 
-  # TODO(Sirius902) Drop once nixpkgs stops callPackage-injecting pkgs.symlinks
-  # into makeInitrdNG's `symlinks ? {}` parameter when netboot.nix omits it.
-  system.build.netbootRamdisk = lib.mkForce (pkgs.makeInitrdNG {
-    inherit (config.boot.initrd) compressor compressorArgs;
-    prepend = ["${config.system.build.initialRamdisk}/initrd"];
-    symlinks = {};
-    contents = [
-      {
-        source = config.system.build.squashfsStore;
-        target = "/nix-store.squashfs";
-      }
-    ];
-  });
-
   system.build.netbootTree = pkgs.linkFarm "netboot-tree" [
     {
       name = "bzImage";
