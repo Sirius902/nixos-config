@@ -15,6 +15,8 @@
     ];
 
     chris.desktop.enable = true;
+
+    home.sessionVariables.SOPS_AGE_KEY_CMD = "security find-generic-password -a chris -s sops-admin-key -w";
   };
 
   system.stateVersion = 7;

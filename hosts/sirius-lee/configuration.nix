@@ -48,6 +48,8 @@
   home-manager.users.chris = {
     imports = [../../homes/chris/workstation.nix];
 
+    home.sessionVariables.SOPS_AGE_KEY_CMD = "doas /run/current-system/sw/bin/systemd-creds decrypt --name=sops-admin-key /persist/config/sops/admin.cred -";
+
     chris.desktop.niriOutputs = ''
       output "DP-1" {
           mode "2560x1440@165.080"

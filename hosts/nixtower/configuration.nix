@@ -27,7 +27,6 @@
   my.librepods.enable = true;
   services.displayManager.noctalia-greeter.passwordlessSyncUsers = ["chris"];
 
-  sops.age.keyFile = null;
 
   programs.zsh.enable = true;
 
