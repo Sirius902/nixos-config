@@ -237,26 +237,4 @@
     "/media/steam/steamapps/compatdata".enable = false;
     "/media/steam/steamapps/shadercache".enable = false;
   };
-
-  # zroot is imported in stage 1 (initrd); roll zroot/tmp back to @blank before
-  # stage 2 mounts /tmp for an O(1) wipe without walking the directory tree.
-  systemd.services.zfs-rollback-tmp = {
-    description = "Roll back zroot/tmp to @blank";
-    wantedBy = ["tmp.mount"];
-    before = ["tmp.mount"];
-    restartIfChanged = false;
-    stopIfChanged = false;
-    unitConfig = {
-      DefaultDependencies = false;
-      ConditionPathIsDirectory = "/sys/module/zfs";
-      ConditionPathIsMountPoint = "!/tmp";
-      RefuseManualStart = true;
-      RefuseManualStop = true;
-    };
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = "${lib.getExe' config.boot.zfs.package "zfs"} rollback -r zroot/tmp@blank";
-    };
-  };
 }

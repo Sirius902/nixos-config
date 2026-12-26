@@ -58,6 +58,11 @@
     neededForBoot = true;
   };
 
+  fileSystems."/tmp" = {
+    device = "zroot/tmp";
+    fsType = "zfs";
+  };
+
   fileSystems."/boot" = {
     device = "/dev/disk/by-uuid/B6E4-F891";
     fsType = "vfat";
