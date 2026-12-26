@@ -57,6 +57,10 @@
 
   # Must be enabled due to https://github.com/tailscale/tailscale/issues/4254.
   services.resolved.enable = lib.mkIf config.services.tailscale.enable true;
+  services.resolved.settings.Resolve = lib.mkIf config.services.resolved.enable {
+    LLMNR = false;
+    MulticastDNS = false;
+  };
 
   # Keep the OOM-killer off the remote-access path under memory pressure (sshd
   # is already -1000).
