@@ -13,6 +13,9 @@
   boot.loader.systemd-boot.configurationLimit = lib.mkDefault 25;
   boot.loader.efi.canTouchEfiVariables = true;
 
+  services.fwupd.enable = lib.mkDefault true;
+  services.smartd.enable = lib.mkDefault true;
+
   systemd.tmpfiles.rules = [
     "d /mnt 0755 root root -"
   ];
