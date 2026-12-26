@@ -47,10 +47,7 @@
     inherit (inputs.nixpkgs) rev;
   };
 
-  services.tailscale = {
-    enable = true;
-    useRoutingFeatures = "server";
-  };
+  services.tailscale.enable = true;
 
   services.journald.settings.Journal.SystemMaxUse = "100M";
 
