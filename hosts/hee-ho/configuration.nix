@@ -4,6 +4,7 @@
   ...
 }: {
   imports = [
+    ./disko.nix
     ./hardware-configuration.nix
     ../../modules/nixos/profiles/standard.nix
     ../../modules/nixos/microvms

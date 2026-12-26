@@ -74,7 +74,7 @@ Mount `hee-ho`'s pools inside the recovery shell, then export and `sudo reboot`:
 
 ```console
 $ sudo zpool import -f -R /mnt zroot
-$ sudo mount /dev/disk/by-uuid/B6E4-F891 /mnt/boot
+$ sudo mount /dev/disk/by-partlabel/disk-main-esp /mnt/boot
 ```
 
 ## Escape hatches and hardware notes
