@@ -57,15 +57,6 @@
     pkgs.wakeonlan
   ];
 
-  programs.zsh.enable = true;
-
-  users.users.chris = {
-    isNormalUser = true;
-    shell = pkgs.zsh;
-    extraGroups = ["networkmanager" "wheel"];
-    openssh.authorizedKeys.keys = import ../../homes/chris/ssh-authorized-keys.nix;
-  };
-
   home-manager.users.chris.imports = [../../homes/chris/base.nix];
 
   system.stateVersion = "26.11";

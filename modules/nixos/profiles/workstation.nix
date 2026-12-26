@@ -19,8 +19,12 @@
   my.virtualization.enable = true;
 
   my.gpu = lib.mkDefault "amd";
+  my.librepods.enable = lib.mkDefault true;
   my.secureBoot.enable = lib.mkDefault true;
 
+  boot.binfmt.emulatedSystems = lib.mkDefault ["aarch64-linux"];
+
+  services.displayManager.noctalia-greeter.passwordlessSyncUsers = lib.mkDefault ["chris"];
   services.tailscale.enable = lib.mkDefault true;
   services.ratbagd.enable = lib.mkDefault true;
 
@@ -49,6 +53,10 @@
   ];
 
   programs.coolercontrol.enable = true;
+
+  users.users.chris.extraGroups =
+    ["libvirtd" "nice"]
+    ++ lib.optional config.my.librepods.enable "librepods";
 
   environment.systemPackages =
     [

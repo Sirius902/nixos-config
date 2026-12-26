@@ -13,8 +13,6 @@
   boot.loader.systemd-boot.configurationLimit = lib.mkDefault 25;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  services.zfs.autoScrub.enable = true;
-
   systemd.tmpfiles.rules = [
     "d /mnt 0755 root root -"
   ];
