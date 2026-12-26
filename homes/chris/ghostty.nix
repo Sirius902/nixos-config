@@ -29,6 +29,7 @@ in {
         }
         // lib.optionalAttrs isDarwin {
           auto-update = "off";
+          macos-option-as-alt = true;
         }
         // lib.optionalAttrs isLinux {
           keybind = [
