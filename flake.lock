@@ -91,11 +91,11 @@
         "spectrum": "spectrum"
       },
       "locked": {
-        "lastModified": 1797609489,
-        "narHash": "sha256-H2MTAnCg0ecyRrriZ/UvtreedaiS6qh+MiV72o62284=",
+        "lastModified": 1798140963,
+        "narHash": "sha256-GwexaK7LLtI1jiKCI2K31xhmishSUhwZUXqPcvJS9ng=",
         "owner": "microvm-nix",
         "repo": "microvm.nix",
-        "rev": "030f2256cafaefee7b3545829b563a4ac86244dc",
+        "rev": "2439516f8a0021296b2ffc10d5cd67f984263ae8",
         "type": "github"
       },
       "original": {
@@ -126,11 +126,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1797532409,
-        "narHash": "sha256-4twMnGDqpxT0w5oJftHv9RD+jhfWmdQLaPjZsIR/6Wc=",
+        "lastModified": 1798133650,
+        "narHash": "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=",
         "owner": "Sirius902",
         "repo": "nixpkgs",
-        "rev": "4a35a7c443d24bde0545b7fd9ad77062fd878859",
+        "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
         "type": "github"
       },
       "original": {
@@ -223,11 +223,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797941577,
-        "narHash": "sha256-CHe1urqB+0W4Ry8ztVGKeWksZ5mEKVA0eABYwp+Aies=",
+        "lastModified": 1798135318,
+        "narHash": "sha256-UxNMEvA28t9mdtGMgOJoxctwVZPKPkhA1By0PjlKneU=",
         "owner": "ssoudan",
         "repo": "ssnpkgs",
-        "rev": "e102f5729cb3cecc84776889139308a10cf4c2e7",
+        "rev": "68f98cb72ff0f1b4a69dddb919034ea7f95b9c72",
         "type": "github"
       },
       "original": {
