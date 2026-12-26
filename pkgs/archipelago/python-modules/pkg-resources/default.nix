@@ -35,6 +35,9 @@ buildPythonPackage (finalAttrs: {
       $out/${python.sitePackages}/setuptools-${finalAttrs.version}.dist-info
   '';
 
+  # setuptools's .dist-info is removed above to avoid colliding with setuptools.
+  dontCheckPythonMetadata = true;
+
   pythonImportsCheck = ["pkg_resources"];
 
   meta = {
