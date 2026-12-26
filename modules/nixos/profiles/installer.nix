@@ -18,6 +18,8 @@
     pkgs.helix
     pkgs.htop
     pkgs.just
+    pkgs.nvme-cli
+    pkgs.smartmontools
   ];
 
   users.users.nixos = {
