@@ -64,6 +64,8 @@
     OOMScoreAdjust = -900;
   };
 
+  services.zfs.autoScrub.enable = lib.mkIf config.boot.zfs.enabled (lib.mkDefault true);
+
   networking.networkmanager.enable = true;
 
   time.timeZone = "America/Los_Angeles";
@@ -72,6 +74,16 @@
 
   programs.git.enable = true;
   programs.nh.enable = true;
+  programs.zsh.enable = true;
+
+  users.users.chris = {
+    isNormalUser = true;
+    shell = pkgs.zsh;
+    extraGroups =
+      ["networkmanager" "wheel"]
+      ++ lib.optional config.boot.zfs.enabled "zfs-admin";
+    openssh.authorizedKeys.keys = import ../../../homes/chris/ssh-authorized-keys.nix;
+  };
   environment.systemPackages = [
     pkgs.croc
     (

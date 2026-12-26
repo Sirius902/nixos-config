@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{
   imports = [
     ./disko.nix
     ./hardware-configuration.nix
@@ -14,7 +14,6 @@
   };
 
   boot.kernelModules = ["nct6683"];
-  boot.binfmt.emulatedSystems = ["aarch64-linux"];
 
   services.tailscale = {
     useRoutingFeatures = "both";
@@ -25,25 +24,6 @@
     enable = true;
     cpu = "amd";
     gpu = "amdgpu";
-  };
-
-  my.librepods.enable = true;
-  services.displayManager.noctalia-greeter.passwordlessSyncUsers = ["chris"];
-
-  programs.zsh.enable = true;
-
-  users.users.chris = {
-    isNormalUser = true;
-    shell = pkgs.zsh;
-    extraGroups = [
-      "networkmanager"
-      "wheel"
-      "libvirtd"
-      "zfs-admin"
-      "nice"
-      "librepods"
-    ];
-    openssh.authorizedKeys.keys = import ../../homes/chris/ssh-authorized-keys.nix;
   };
 
   home-manager.users.chris = {
