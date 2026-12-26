@@ -16,6 +16,12 @@
   networking.hostId = "b0e08309";
   networking.networkmanager.unmanaged = ["interface-name:enp6s0"];
 
+  boot.kernelParams = ["panic=10"];
+  systemd.settings.Manager = {
+    RuntimeWatchdogSec = "30s";
+    RebootWatchdogSec = "2min";
+  };
+
   my.microvms = {
     owner = "chris";
     adminKeys = [
