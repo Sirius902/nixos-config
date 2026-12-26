@@ -183,6 +183,8 @@
               (lib.filterAttrs (_: lib.isDerivation) (pkg.passthru.tests or {}))
           )
           (lib.filterAttrs (_: p: p.meta.available or true) ourPackages);
+        diskoHosts = lib.filterAttrs (_: c: c.options ? disko && c.config.disko.devices.disk != {}) self.nixosConfigurations;
+        diskoHostsForSystem = lib.filterAttrs (_: c: c.pkgs.stdenv.hostPlatform.system == system) diskoHosts;
         mypyPython = pkgs.python3.withPackages (ps: [ps.mypy ps.httpx ps.mpyq]);
         updateApp = let
           mkUpdate = attr: drv:
@@ -303,6 +305,15 @@
 
         checks =
           packageTests
+          // lib.optionalAttrs (diskoHostsForSystem != {}) {
+            disko-scripts = pkgs.linkFarm "disko-scripts" (
+              lib.mapAttrsToList (name: c: {
+                inherit name;
+                path = c.config.system.build.destroyFormatMount;
+              })
+              diskoHostsForSystem
+            );
+          }
           // {
             deadnix = pkgs.runCommandLocal "deadnix-check" {} ''
               ${lib.getExe pkgs.deadnix} --fail ${self}
@@ -314,6 +325,7 @@
             eval-configurations = pkgs.writeText "eval-configurations" (builtins.unsafeDiscardStringContext (lib.concatLines (
               lib.mapAttrsToList (_: c: c.config.system.build.toplevel.drvPath) self.darwinConfigurations
               ++ lib.mapAttrsToList (_: c: c.activationPackage.drvPath) self.homeConfigurations
+              ++ lib.mapAttrsToList (_: c: c.config.system.build.destroyFormatMount.drvPath) diskoHosts
             )));
 
             formatting = pkgs.runCommandLocal "formatting-check" {} ''
