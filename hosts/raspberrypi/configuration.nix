@@ -40,10 +40,7 @@
     inherit (inputs.nixpkgs) rev;
   };
 
-  services.tailscale = {
-    enable = true;
-    useRoutingFeatures = "server";
-  };
+  services.tailscale.enable = true;
 
   services.journald.settings.Journal.SystemMaxUse = "100M";
 
@@ -51,6 +48,13 @@
     enable = true;
     ramGiB = 1;
     zramAlgorithm = "lz4"; # cheap on the Pi 3's weak cores; ratio matters less than latency here
+  };
+
+  boot.kernelParams = ["panic=10"];
+  # bcm2835-wdt caps hardware timeouts at 15 s.
+  systemd.settings.Manager = {
+    RuntimeWatchdogSec = "14s";
+    RebootWatchdogSec = "off";
   };
 
   environment.systemPackages = [

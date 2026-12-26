@@ -29,6 +29,12 @@
     arcMaxGiB = 6;
   };
 
+  boot.kernelParams = ["panic=10"];
+  systemd.settings.Manager = {
+    RuntimeWatchdogSec = "30s";
+    RebootWatchdogSec = "2min";
+  };
+
   # Native test servers, reachable only over Tailscale; 32069 is hkmp. The
   # microVMs open their own ports (vms/).
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [25566 32069];
