@@ -1,0 +1,447 @@
+From 837c9676a4231027b9eca5394a1926f7ae491a4a Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:29:06 -0800
+Subject: [PATCH] core-extensions: update patches and lazy dependencies for
+ Discord Canary
+
+Update markdown's Slate rule patch for rspack's removed emoticon case and type==="verbatim" fast-path, narrow contextMenu's find and drop its unnecessary lazy dep, match both arrow and function() forms in noHideToken with the inverted SELF_XSS guard, add INTERACTIVE_ICON_DEFAULT fallback in common/icons, and filter empty switch tokens in nativeFixes. In moonbase, declare lazy deps on moonbase_ui, make Discovery.css optional so Moonbase works from @me, load only Channel's entry chunk and ForumChannel's CSS chunks in filterBar with a render guard, and fix updates' openUserSettings find.
+
+Assisted-by: Antigravity (Gemini Neon)
+---
+ .../src/common/webpackModules/icons.ts        |   6 +-
+ .../core-extensions/src/contextMenu/index.ts  |   8 +-
+ .../core-extensions/src/markdown/index.ts     |   6 +-
+ .../core-extensions/src/moonbase/index.ts     |  12 +-
+ .../moonbase/webpackModules/crashScreen.tsx   |  14 ++-
+ .../webpackModules/ui/extensions/card.tsx     |  18 ++-
+ .../ui/extensions/filterBar.tsx               | 110 +++++++++++++++++-
+ .../src/moonbase/webpackModules/updates.tsx   |   2 +-
+ .../core-extensions/src/nativeFixes/host.ts   |   6 +-
+ .../core-extensions/src/noHideToken/index.ts  |  10 +-
+ 10 files changed, 152 insertions(+), 40 deletions(-)
+
+diff --git a/packages/core-extensions/src/common/webpackModules/icons.ts b/packages/core-extensions/src/common/webpackModules/icons.ts
+index d423eee..a3896bf 100644
+--- a/packages/core-extensions/src/common/webpackModules/icons.ts
++++ b/packages/core-extensions/src/common/webpackModules/icons.ts
+@@ -14,7 +14,11 @@ const sizes: Partial<Record<IconSize, number>> = {
+ export const icons: Icons = {
+   parseProps(props) {
+     // NOTE: var() fallback is non-standard behavior, just for safety reasons
+-    const color = props?.color ?? tokens?.colors?.INTERACTIVE_NORMAL ?? "var(--interactive-normal)";
++    const color =
++      props?.color ??
++      tokens?.colors?.INTERACTIVE_ICON_DEFAULT ??
++      tokens?.colors?.INTERACTIVE_NORMAL ??
++      "var(--interactive-normal)";
+     const size = sizes[props?.size ?? "md"];
+ 
+     return {
+diff --git a/packages/core-extensions/src/contextMenu/index.ts b/packages/core-extensions/src/contextMenu/index.ts
+index 4a55a36..2d14a0e 100644
+--- a/packages/core-extensions/src/contextMenu/index.ts
++++ b/packages/core-extensions/src/contextMenu/index.ts
+@@ -10,7 +10,7 @@ export const patches: Patch[] = [
+     }
+   },
+   {
+-    find: ".getContextMenu(",
++    find: ".getContextMenu(),version:",
+     replace: [
+       {
+         match: /(?<=let\{[^}]+?\}=.;return ).\({[^}]+?}\)/,
+@@ -32,10 +32,6 @@ export const patches: Patch[] = [
+ 
+ export const webpackModules: Record<string, ExtensionWebpackModule> = {
+   contextMenu: {
+-    dependencies: [
+-      { ext: "spacepack", id: "spacepack" },
+-      { id: "discord/modules/menus/web/Menu" },
+-      "MESSAGE_POPOUT_MENU_OPENED_DESKTOP,{"
+-    ]
++    dependencies: [{ ext: "spacepack", id: "spacepack" }, { id: "discord/modules/menus/web/Menu" }]
+   }
+ };
+diff --git a/packages/core-extensions/src/markdown/index.ts b/packages/core-extensions/src/markdown/index.ts
+index fb9b3ae..d04c62c 100644
+--- a/packages/core-extensions/src/markdown/index.ts
++++ b/packages/core-extensions/src/markdown/index.ts
+@@ -20,9 +20,9 @@ export const patches: Patch[] = [
+           `__slateRules,${rulesDef}=__slateRules=require("markdown_markdown")._addSlateRules({link:{${rules}}),${syntaxBefore}=new Set`
+       },
+       {
+-        match: /(:(\i)\.originalMatch;)(switch.+?)case"emoticon":(return .+?;)(.+?)case"subtext":{(.+?)}default:/,
+-        replacement: (_, start, rule, body, plaintextReturn, otherRules, inlineStyleBody) =>
+-          `${start}if(${rule}.type.startsWith("__moonlight_")){if(__slateRules[${rule}.type].type=="inlineStyle"){${inlineStyleBody}}else{${plaintextReturn}}}${body}case"emoticon":${plaintextReturn}${otherRules}case"subtext":{${inlineStyleBody}}default:`
++        match: /(type==="verbatim"\)(return .+?;))(switch\(\i=\i\(\i,\i\),(\i)\){.+?case"subtext":{(.+?)})default:/,
++        replacement: (_, verbatimClause, plaintextReturn, switchBody, ruleType, inlineStyleBody) =>
++          `${verbatimClause}${switchBody}default:if(${ruleType}.startsWith("__moonlight_")){if(__slateRules[${ruleType}]?.type==="inlineStyle"){${inlineStyleBody}}else{${plaintextReturn}}}`
+       }
+     ]
+   },
+diff --git a/packages/core-extensions/src/moonbase/index.ts b/packages/core-extensions/src/moonbase/index.ts
+index 81dc85c..40c235c 100644
+--- a/packages/core-extensions/src/moonbase/index.ts
++++ b/packages/core-extensions/src/moonbase/index.ts
+@@ -48,10 +48,15 @@ export const webpackModules: Record<string, ExtensionWebpackModule> = {
+       { ext: "moonbase", id: "stores" },
+       { ext: "moonbase", id: "ThemeDarkIcon" },
+       { id: "discord/modules/guild_settings/web/AppCard.css" },
++      { id: "discord/design/components/Form/web/FieldSet.css" },
++      { id: "discord/design/components/NumberInput/web/NumberInputStepper" },
++      { id: "discord/modules/forums/web/Tag" },
++      { id: "discord/modules/icons/web/ArrowsUpDownIcon" },
++      { id: "discord/modules/icons/web/ChannelListIcon" },
++      { id: "discord/modules/icons/web/WindowTopOutlineIcon" },
+       { ext: "contextMenu", id: "contextMenu" },
+       { id: "discord/modules/modals/Modals" },
+-      "Masks.PANEL_BUTTON",
+-      '"Missing channel in Channel.openChannelContextMenu"'
++      "Masks.PANEL_BUTTON"
+     ]
+   },
+ 
+@@ -100,8 +105,7 @@ export const webpackModules: Record<string, ExtensionWebpackModule> = {
+       { ext: "moonbase", id: "stores" },
+       { id: "discord/packages/flux" },
+       { id: "discord/design/components/Button/web/Button" },
+-      { id: "discord/design/components/TabBar/TabBar" },
+-      { id: "discord/modules/discovery/web/Discovery.css" }
++      { id: "discord/design/components/TabBar/TabBar" }
+     ]
+   }
+ };
+diff --git a/packages/core-extensions/src/moonbase/webpackModules/crashScreen.tsx b/packages/core-extensions/src/moonbase/webpackModules/crashScreen.tsx
+index 476b56e..062c216 100644
+--- a/packages/core-extensions/src/moonbase/webpackModules/crashScreen.tsx
++++ b/packages/core-extensions/src/moonbase/webpackModules/crashScreen.tsx
+@@ -1,10 +1,10 @@
+ import type { ConfigExtension, DetectedExtension } from "@moonlight-mod/types";
+ import Button from "@moonlight-mod/wp/discord/design/components/Button/web/Button";
+ import TabBar from "@moonlight-mod/wp/discord/design/components/TabBar/TabBar";
+-import DiscoveryClasses from "@moonlight-mod/wp/discord/modules/discovery/web/Discovery.css";
+ import { useStateFromStores, useStateFromStoresObject } from "@moonlight-mod/wp/discord/packages/flux";
+ import { MoonbaseSettingsStore } from "@moonlight-mod/wp/moonbase_stores";
+ import React from "@moonlight-mod/wp/react";
++import spacepack from "@moonlight-mod/wp/spacepack_spacepack";
+ import { type RepositoryManifest, UpdateState } from "../types";
+ 
+ const MODULE_REGEX = /Webpack-Module\/(\d+)\/(\d+)/g;
+@@ -125,6 +125,10 @@ function ExtensionDisableCard({ ext }: { ext: DetectedExtension }) {
+ }
+ 
+ export function wrapAction({ action, state }: WrapperProps) {
++  const DiscoveryClasses =
++    "discord/modules/discovery/web/Discovery.css" in spacepack.modules
++      ? spacepack.require("discord/modules/discovery/web/Discovery.css")
++      : undefined;
+   const [tab, setTab] = React.useState("crash");
+ 
+   const { updates, updateCount } = useStateFromStoresObject([MoonbaseSettingsStore], () => {
+@@ -170,18 +174,18 @@ export function wrapAction({ action, state }: WrapperProps) {
+     <div className="moonbase-crash-wrapper">
+       {action}
+       <TabBar
+-        className={`${DiscoveryClasses.tabBar} moonbase-crash-tabs`}
++        className={`${DiscoveryClasses?.tabBar ?? ""} moonbase-crash-tabs`}
+         type="top"
+         selectedItem={tab}
+         onItemSelect={(v: string) => setTab(v)}
+       >
+-        <TabBar.Item className={DiscoveryClasses.tabBarItem} id="crash">
++        <TabBar.Item className={DiscoveryClasses?.tabBarItem} id="crash">
+           Crash details
+         </TabBar.Item>
+-        <TabBar.Item className={DiscoveryClasses.tabBarItem} id="extensions" disabled={updateCount === 0}>
++        <TabBar.Item className={DiscoveryClasses?.tabBarItem} id="extensions" disabled={updateCount === 0}>
+           {`Extension updates (${updateCount})`}
+         </TabBar.Item>
+-        <TabBar.Item className={DiscoveryClasses.tabBarItem} id="causes" disabled={causes.length === 0}>
++        <TabBar.Item className={DiscoveryClasses?.tabBarItem} id="causes" disabled={causes.length === 0}>
+           {`Possible causes (${causes.length})`}
+         </TabBar.Item>
+       </TabBar>
+diff --git a/packages/core-extensions/src/moonbase/webpackModules/ui/extensions/card.tsx b/packages/core-extensions/src/moonbase/webpackModules/ui/extensions/card.tsx
+index fcba745..d705ee8 100644
+--- a/packages/core-extensions/src/moonbase/webpackModules/ui/extensions/card.tsx
++++ b/packages/core-extensions/src/moonbase/webpackModules/ui/extensions/card.tsx
+@@ -9,7 +9,6 @@ import TabBar from "@moonlight-mod/wp/discord/design/components/TabBar/TabBar";
+ import Text from "@moonlight-mod/wp/discord/design/components/Text/Text";
+ import Tooltip from "@moonlight-mod/wp/discord/design/components/Tooltip/web/VoidTooltip";
+ import BuildOverrideClasses from "@moonlight-mod/wp/discord/modules/build_overrides/web/BuildOverride.css";
+-import DiscoveryClasses from "@moonlight-mod/wp/discord/modules/discovery/web/Discovery.css";
+ import AppCardClasses from "@moonlight-mod/wp/discord/modules/guild_settings/web/AppCard.css";
+ import AngleBracketsIcon from "@moonlight-mod/wp/discord/modules/icons/web/AngleBracketsIcon";
+ import ChannelListIcon from "@moonlight-mod/wp/discord/modules/icons/web/ChannelListIcon";
+@@ -25,6 +24,7 @@ import { useStateFromStores } from "@moonlight-mod/wp/discord/packages/flux";
+ import Flex from "@moonlight-mod/wp/discord/uikit/Flex";
+ import { MoonbaseSettingsStore } from "@moonlight-mod/wp/moonbase_stores";
+ import React from "@moonlight-mod/wp/react";
++import spacepack from "@moonlight-mod/wp/spacepack_spacepack";
+ import { ExtensionState } from "../../../types";
+ import ExtensionInfo from "./info";
+ import { doGenericExtensionPopup, doMissingExtensionPopup } from "./popup";
+@@ -56,7 +56,13 @@ function PanelLinkButton({ icon, tooltip, link }: { icon: React.ReactNode; toolt
+   );
+ }
+ 
++function getDiscoveryClasses() {
++  const mod = "discord/modules/discovery/web/Discovery.css";
++  return mod in spacepack.modules ? spacepack.require(mod) : undefined;
++}
++
+ export default function ExtensionCard({ uniqueId, selectTag }: { uniqueId: number; selectTag: (tag: string) => void }) {
++  const DiscoveryClasses = getDiscoveryClasses();
+   const { ext, enabled, busy, update, conflicting } = useStateFromStores([MoonbaseSettingsStore], () => {
+     return {
+       ext: MoonbaseSettingsStore.getExtension(uniqueId),
+@@ -257,29 +263,29 @@ export default function ExtensionCard({ uniqueId, selectTag }: { uniqueId: numbe
+               selectedItem={tab}
+               type="top"
+               onItemSelect={setTab}
+-              className={DiscoveryClasses.tabBar}
++              className={DiscoveryClasses?.tabBar}
+               style={{
+                 padding: "0 20px"
+               }}
+             >
+-              <TabBar.Item className={DiscoveryClasses.tabBarItem} id={ExtensionPage.Info}>
++              <TabBar.Item className={DiscoveryClasses?.tabBarItem} id={ExtensionPage.Info}>
+                 Info
+               </TabBar.Item>
+ 
+               {description != null && (
+-                <TabBar.Item className={DiscoveryClasses.tabBarItem} id={ExtensionPage.Description}>
++                <TabBar.Item className={DiscoveryClasses?.tabBarItem} id={ExtensionPage.Description}>
+                   Description
+                 </TabBar.Item>
+               )}
+ 
+               {changelog != null && (
+-                <TabBar.Item className={DiscoveryClasses.tabBarItem} id={ExtensionPage.Changelog}>
++                <TabBar.Item className={DiscoveryClasses?.tabBarItem} id={ExtensionPage.Changelog}>
+                   Changelog
+                 </TabBar.Item>
+               )}
+ 
+               {settings != null && (
+-                <TabBar.Item className={DiscoveryClasses.tabBarItem} id={ExtensionPage.Settings}>
++                <TabBar.Item className={DiscoveryClasses?.tabBarItem} id={ExtensionPage.Settings}>
+                   Settings
+                 </TabBar.Item>
+               )}
+diff --git a/packages/core-extensions/src/moonbase/webpackModules/ui/extensions/filterBar.tsx b/packages/core-extensions/src/moonbase/webpackModules/ui/extensions/filterBar.tsx
+index 53ba74b..d452e90 100644
+--- a/packages/core-extensions/src/moonbase/webpackModules/ui/extensions/filterBar.tsx
++++ b/packages/core-extensions/src/moonbase/webpackModules/ui/extensions/filterBar.tsx
+@@ -1,3 +1,4 @@
++import { WebEventType } from "@moonlight-mod/types/core/event";
+ import { WindowStore } from "@moonlight-mod/wp/common_stores";
+ import { MenuCheckboxItem, MenuGroup, MenuItem } from "@moonlight-mod/wp/contextMenu_contextMenu";
+ import Dialog from "@moonlight-mod/wp/discord/design/components/Dialog/web/Dialog";
+@@ -32,16 +33,90 @@ export enum Filter {
+ }
+ export const defaultFilter = 127 as Filter;
+ 
++const CHANNEL_FIND = '"Missing channel in Channel.openChannelContextMenu"';
++const CHANNEL_LOADER_FIND = "renderArtisanalHack";
++const CHANNEL_ENTRY_CHUNK_RE =
++  /\.e\((?:"|')?(\d+(?:e\d+)?)(?:"|')?\)\]\)\.then\([A-Za-z_$][\w$]*\.bind\([A-Za-z_$][\w$]*,\d+(?:e\d+)?\)\);return[^}]+?\},webpackId:\d+(?:e\d+)?,name:"Channel"/;
++const FORUM_CHUNK_RE =
++  /Promise\.all\(\[(?:[A-Za-z_$][\w$]*\.e\((?:"|')?\d+(?:e\d+)?(?:"|')?\),?)+\]\)\.then\([A-Za-z_$][\w$]*\.bind\([A-Za-z_$][\w$]*,\d+(?:e\d+)?\)\),webpackId:\d+(?:e\d+)?,[^}]+?name:"ForumChannel"/;
++
+ let HeaderClasses: any;
+ let ForumsClasses: any;
+ let SortMenuClasses: any;
+-spacepack
+-  .lazyLoad('"Missing channel in Channel.openChannelContextMenu"', /e\("(\d+)"\)/g, /webpackId:(\d+?),/)
+-  .then(() => {
++let forumLoadStarted = false;
++let chunkListenerAttached = false;
++const forumLoadListeners = new Set<() => void>();
++
++function findModuleSource(substr: string): string | null {
++  for (const mod of Object.values(spacepack.modules)) {
++    const src = mod.toString();
++    if (src.includes(substr)) return src.replace(/\n/g, "");
++  }
++  return null;
++}
++
++function attachChannelFallbackListener() {
++  if (chunkListenerAttached) return;
++  chunkListenerAttached = true;
++  const onChunkLoad = ({ modules }: { modules: Record<string, any> }) => {
++    if (Object.values(modules).some((mod) => mod.toString().includes(CHANNEL_FIND))) {
++      chunkListenerAttached = false;
++      moonlight.events.removeEventListener(WebEventType.ChunkLoad, onChunkLoad);
++      queueMicrotask(() => {
++        void loadForumClasses();
++      });
++    }
++  };
++  moonlight.events.addEventListener(WebEventType.ChunkLoad, onChunkLoad);
++}
++
++async function loadForumClasses() {
++  if (forumLoadStarted) return;
++  forumLoadStarted = true;
++
++  try {
++    let channelSrc = findModuleSource(CHANNEL_FIND);
++    if (channelSrc == null) {
++      const loaderSrc = findModuleSource(CHANNEL_LOADER_FIND);
++      const entryChunkId = loaderSrc?.match(CHANNEL_ENTRY_CHUNK_RE)?.[1];
++      if (entryChunkId != null) {
++        await spacepack.require.e(/^\d+(?:e\d+)?$/.test(entryChunkId) ? Number(entryChunkId) : entryChunkId);
++        channelSrc = findModuleSource(CHANNEL_FIND);
++      }
++    }
++
++    if (channelSrc == null) {
++      forumLoadStarted = false;
++      attachChannelFallbackListener();
++      return;
++    }
++
++    const forumLoader = channelSrc.match(FORUM_CHUNK_RE)?.[0];
++    if (forumLoader == null) {
++      forumLoadStarted = false;
++      return;
++    }
++
++    const chunkIds = [...forumLoader.matchAll(/\.e\((?:"|')?(\d+(?:e\d+)?)(?:"|')?\)/g)].map(([, id]) =>
++      /^\d+(?:e\d+)?$/.test(id) ? Number(id) : id
++    );
++    if (chunkIds.length === 0) {
++      forumLoadStarted = false;
++      return;
++    }
++
++    await Promise.all(chunkIds.map((id) => spacepack.require.e(id)));
+     ForumsClasses = spacepack.require("discord/modules/forums/web/Forums.css");
+     HeaderClasses = spacepack.require("discord/modules/forums/web/Header.css");
+     SortMenuClasses = spacepack.require("discord/modules/forums/web/SortMenu.css");
+-  });
++    for (const listener of forumLoadListeners) listener();
++    forumLoadListeners.clear();
++  } catch {
++    forumLoadStarted = false;
++  }
++}
++
++void loadForumClasses();
+ 
+ function toggleTag(selectedTags: Set<string>, setSelectedTags: (tags: Set<string>) => void, tag: string) {
+   const newState = new Set(selectedTags);
+@@ -204,9 +279,24 @@ export default function FilterBar({
+   const tagPopout = React.useRef<HTMLDivElement>(null);
+   const [tagsButtonOffset, setTagsButtonOffset] = React.useState(0);
+   const [checkingUpdates, setCheckingUpdates] = React.useState(false);
++  const [classesLoaded, setClassesLoaded] = React.useState(
++    () => ForumsClasses != null && HeaderClasses != null && SortMenuClasses != null
++  );
++
++  React.useEffect(() => {
++    if (classesLoaded) return;
++    const onLoad = () => setClassesLoaded(true);
++    forumLoadListeners.add(onLoad);
++    if (ForumsClasses != null && HeaderClasses != null && SortMenuClasses != null) {
++      setClassesLoaded(true);
++    }
++    return () => {
++      forumLoadListeners.delete(onLoad);
++    };
++  }, [classesLoaded]);
+ 
+   React.useLayoutEffect(() => {
+-    if (tagsContainer.current === null || tagListInner.current === null) return;
++    if (!classesLoaded || tagsContainer.current === null || tagListInner.current === null) return;
+     const { left: containerX, top: containerY } = tagsContainer.current.getBoundingClientRect();
+     let offset = 0;
+     for (const child of tagListInner.current.children) {
+@@ -218,7 +308,15 @@ export default function FilterBar({
+       }
+     }
+     setTagsButtonOffset(offset);
+-  }, [windowSize, tagsContainer.current, tagListInner.current, tagListInner.current?.getBoundingClientRect()?.width]);
++  }, [
++    classesLoaded,
++    windowSize,
++    tagsContainer.current,
++    tagListInner.current,
++    tagListInner.current?.getBoundingClientRect()?.width
++  ]);
++
++  if (!classesLoaded) return null;
+ 
+   return (
+     <div
+diff --git a/packages/core-extensions/src/moonbase/webpackModules/updates.tsx b/packages/core-extensions/src/moonbase/webpackModules/updates.tsx
+index dc2be05..b29b00c 100644
+--- a/packages/core-extensions/src/moonbase/webpackModules/updates.tsx
++++ b/packages/core-extensions/src/moonbase/webpackModules/updates.tsx
+@@ -58,7 +58,7 @@ function listener() {
+           name: "Open Moonbase",
+           onClick: () => {
+             const openUserSettings =
+-              spacepack.findByCode("USER_SETTINGS_MODAL_KEY:()=>")[0]?.exports?.openUserSettings ??
++              spacepack.findByCode("openUserSettings:", '"USER_SETTINGS_MODAL_OPEN"')[0]?.exports?.openUserSettings ??
+               (() => {
+                 logger.error("openUserSettings not found");
+               });
+diff --git a/packages/core-extensions/src/nativeFixes/host.ts b/packages/core-extensions/src/nativeFixes/host.ts
+index 7adf533..5e04840 100644
+--- a/packages/core-extensions/src/nativeFixes/host.ts
++++ b/packages/core-extensions/src/nativeFixes/host.ts
+@@ -1,7 +1,7 @@
+ import { app, nativeTheme } from "electron";
+ 
+-const enabledFeatures = app.commandLine.getSwitchValue("enable-features").split(",");
+-const disabledFeatures = app.commandLine.getSwitchValue("disable-features").split(",");
++const enabledFeatures = app.commandLine.getSwitchValue("enable-features").split(",").filter(Boolean);
++const disabledFeatures = app.commandLine.getSwitchValue("disable-features").split(",").filter(Boolean);
+ 
+ moonlightHost.events.on("window-created", (browserWindow) => {
+   if (moonlightHost.getConfigOption<boolean>("nativeFixes", "devtoolsThemeFix") ?? true) {
+@@ -104,7 +104,7 @@ app.commandLine.appendSwitch("disable-features", [...new Set(disabledFeatures)].
+ const realAppendSwitch = app.commandLine.appendSwitch;
+ app.commandLine.appendSwitch = function (theSwitch, value) {
+   function applyCustomFeatures(moddedFeatures: string[]) {
+-    const existingFeatures = value?.split(",") ?? [];
++    const existingFeatures = value?.split(",").filter(Boolean) ?? [];
+     const combinedFeatures = [...existingFeatures, ...moddedFeatures];
+     value = [...new Set(combinedFeatures)].join(",");
+   }
+diff --git a/packages/core-extensions/src/noHideToken/index.ts b/packages/core-extensions/src/noHideToken/index.ts
+index 58b9c86..ac9e858 100644
+--- a/packages/core-extensions/src/noHideToken/index.ts
++++ b/packages/core-extensions/src/noHideToken/index.ts
+@@ -2,10 +2,10 @@ import type { Patch } from "@moonlight-mod/types";
+ 
+ export const patches: Patch[] = [
+   {
+-    find: "hideToken:()=>",
++    find: /hideToken:(?:\(\)=>|function\(\)\{)/,
+     replace: {
+-      match: /hideToken:\(\)=>.+?,/,
+-      replacement: `hideToken:()=>{},`
++      match: /hideToken:(?:\(\)=>[^,}]+|function\(\)\{[^}]*\})/,
++      replacement: "hideToken:()=>{}"
+     }
+   },
+ 
+@@ -14,8 +14,8 @@ export const patches: Patch[] = [
+   {
+     find: ".Messages.SELF_XSS_HEADER)",
+     replace: {
+-      match: /null\!=\i&&"0\.0\.0"===\i\.app\.getVersion\(\)/,
+-      replacement: "true"
++      match: /null==\i\|\|"0\.0\.0"!==\i\.app\.getVersion\(\)/,
++      replacement: "false"
+     }
+   }
+ ];
+-- 
+2.56.1
+

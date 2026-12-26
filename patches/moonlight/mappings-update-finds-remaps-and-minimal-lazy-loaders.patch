@@ -1,0 +1,341 @@
+From 32348f7de231dc2ec2b1a2ae21b794f2e928d02d Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:28:47 -0800
+Subject: [PATCH] mappings: update finds, export remaps, and minimal lazy
+ loaders
+
+Fix broken finds and export remaps in tokens, Notice, Modals (all 17 mangled exports), ConfirmModal, Dialog, Slider, NumberInputStepper, Discovery.css, and Margins.css, and resolve SortMenu.css dynamically from navId:"sort-and-view" instead of a rotated CSS hash. Replace SearchSection.css's 676-chunk GuildSettings loader with targeted lazy loaders on AppCard.css (ChannelSettings), NumberInputStepper (apply-guild-boost-modal), and registerIconModule (single-chunk icon imports), supporting both numeric and scientific-notation rspack IDs.
+
+Assisted-by: Antigravity (Gemini Neon)
+---
+ .../design/components/Dialog/web/Dialog.ts    |  4 +--
+ .../components/Modal/web/ConfirmModal.ts      |  2 +-
+ .../design/components/Notice/web/Notice.ts    |  4 +--
+ .../NumberInput/web/NumberInputStepper.ts     |  7 +++-
+ .../design/components/Slider/web/Slider.ts    |  9 ++++-
+ .../modules/discovery/web/Discovery.css.ts    |  8 ++---
+ .../modules/forums/web/SortMenu.css.ts        | 36 +++++++++++++++----
+ .../modules/guild_settings/web/AppCard.css.ts |  4 +++
+ .../guild_settings/web/SearchSection.css.ts   |  4 ---
+ .../mappings/discord/modules/modals/Modals.ts | 15 ++++----
+ .../src/mappings/discord/packages/tokens.ts   |  2 +-
+ .../discord/styles/shared/Margins.css.ts      |  5 +--
+ packages/mappings/src/utils.ts                |  8 +++++
+ 13 files changed, 76 insertions(+), 32 deletions(-)
+
+diff --git a/packages/mappings/src/mappings/discord/design/components/Dialog/web/Dialog.ts b/packages/mappings/src/mappings/discord/design/components/Dialog/web/Dialog.ts
+index 3de85fe..1f49b34 100644
+--- a/packages/mappings/src/mappings/discord/design/components/Dialog/web/Dialog.ts
++++ b/packages/mappings/src/mappings/discord/design/components/Dialog/web/Dialog.ts
+@@ -27,8 +27,8 @@ register((moonmap) => {
+       moonmap.addModule(id, name);
+ 
+       moonmap.addExport(name, "default", {
+-        type: ModuleExportType.Key,
+-        find: "render"
++        type: ModuleExportType.Function,
++        find: 'role:"dialog",'
+       });
+       moonmap.addExport(name, "DialogContext", {
+         type: ModuleExportType.Key,
+diff --git a/packages/mappings/src/mappings/discord/design/components/Modal/web/ConfirmModal.ts b/packages/mappings/src/mappings/discord/design/components/Modal/web/ConfirmModal.ts
+index 4b5b04a..28bb042 100644
+--- a/packages/mappings/src/mappings/discord/design/components/Modal/web/ConfirmModal.ts
++++ b/packages/mappings/src/mappings/discord/design/components/Modal/web/ConfirmModal.ts
+@@ -33,7 +33,7 @@ register((moonmap) => {
+ 
+       moonmap.addExport(name, "ConfirmModal", {
+         type: ModuleExportType.Function,
+-        find
++        find: "trackingProps:"
+       });
+ 
+       return true;
+diff --git a/packages/mappings/src/mappings/discord/design/components/Notice/web/Notice.ts b/packages/mappings/src/mappings/discord/design/components/Notice/web/Notice.ts
+index e81f079..3fb17ae 100644
+--- a/packages/mappings/src/mappings/discord/design/components/Notice/web/Notice.ts
++++ b/packages/mappings/src/mappings/discord/design/components/Notice/web/Notice.ts
+@@ -44,7 +44,7 @@ register((moonmap) => {
+   const name = "discord/design/components/Notice/web/Notice";
+   moonmap.register({
+     name,
+-    find: [",STREAMER_MODE:", ",PLAYSTATION:"],
++    find: [",STREAMER_MODE:", ".APP_NOTICE_CLOSED,{"],
+     process({ id }) {
+       moonmap.addModule(id, name);
+ 
+@@ -62,7 +62,7 @@ register((moonmap) => {
+       });
+       moonmap.addExport(name, "NoticeColors", {
+         type: ModuleExportType.Key,
+-        find: "PLAYSTATION"
++        find: "STREAMER_MODE"
+       });
+ 
+       return true;
+diff --git a/packages/mappings/src/mappings/discord/design/components/NumberInput/web/NumberInputStepper.ts b/packages/mappings/src/mappings/discord/design/components/NumberInput/web/NumberInputStepper.ts
+index 977c879..f567c48 100644
+--- a/packages/mappings/src/mappings/discord/design/components/NumberInput/web/NumberInputStepper.ts
++++ b/packages/mappings/src/mappings/discord/design/components/NumberInput/web/NumberInputStepper.ts
+@@ -17,7 +17,12 @@ register((moonmap) => {
+   const name = "discord/design/components/NumberInput/web/NumberInputStepper";
+   moonmap.register({
+     name,
+-    find: '||"-"===',
++    find: ['||"-"===', "PlusSmallIcon"],
++    lazy: {
++      find: '"apply-guild-boost-modal"',
++      chunk:
++        /\[(?:[\w$]+\.e\((?:"|')?\d+(?:e\d+)?(?:"|')?\),?)+\]\)\.then\([\w$]+\.bind\([\w$]+,\d+(?:e\d+)?\)\);return .{0,300}PREMIUM_GUILD_USER_MODAL/
++    },
+     process({ id }) {
+       moonmap.addModule(id, name);
+ 
+diff --git a/packages/mappings/src/mappings/discord/design/components/Slider/web/Slider.ts b/packages/mappings/src/mappings/discord/design/components/Slider/web/Slider.ts
+index f556d37..9008123 100644
+--- a/packages/mappings/src/mappings/discord/design/components/Slider/web/Slider.ts
++++ b/packages/mappings/src/mappings/discord/design/components/Slider/web/Slider.ts
+@@ -1,3 +1,4 @@
++import { ModuleExportType } from "@moonlight-mod/moonmap";
+ import type { AriaAttributes, ComponentClass, CSSProperties, PropsWithChildren, ReactNode } from "react";
+ import register from "../../../../../../registry";
+ import type { FieldProps } from "../../Form/web/Field";
+@@ -44,12 +45,18 @@ export default Exports;
+ 
+ register((moonmap) => {
+   const name = "discord/design/components/Slider/web/Slider";
++  const find = "Slider.handleMouseDown():";
+   moonmap.register({
+     name,
+-    find: "Slider.handleMouseDown():",
++    find,
+     process({ id }) {
+       moonmap.addModule(id, name);
+ 
++      moonmap.addExport(name, "default", {
++        type: ModuleExportType.Function,
++        find
++      });
++
+       return true;
+     }
+   });
+diff --git a/packages/mappings/src/mappings/discord/modules/discovery/web/Discovery.css.ts b/packages/mappings/src/mappings/discord/modules/discovery/web/Discovery.css.ts
+index b87939b..dfe6321 100644
+--- a/packages/mappings/src/mappings/discord/modules/discovery/web/Discovery.css.ts
++++ b/packages/mappings/src/mappings/discord/modules/discovery/web/Discovery.css.ts
+@@ -3,8 +3,9 @@ import { mapCssExport } from "../../../../../utils";
+ 
+ type Exports = {
+   header: string;
+-  headerImage: string;
+-  searchTitle: string;
++  headerBackground: string;
++  headerImage?: string;
++  searchTitle?: string;
+   searchSubtitle: string;
+   headerContentWrapper: string;
+   headerContent: string;
+@@ -25,8 +26,7 @@ register((moonmap) => {
+       moonmap.addModule(id, name);
+ 
+       mapCssExport(moonmap, name, "header");
+-      mapCssExport(moonmap, name, "headerImage");
+-      mapCssExport(moonmap, name, "searchTitle");
++      mapCssExport(moonmap, name, "headerBackground");
+       mapCssExport(moonmap, name, "searchSubtitle");
+       mapCssExport(moonmap, name, "headerContentWrapper");
+       mapCssExport(moonmap, name, "headerContent");
+diff --git a/packages/mappings/src/mappings/discord/modules/forums/web/SortMenu.css.ts b/packages/mappings/src/mappings/discord/modules/forums/web/SortMenu.css.ts
+index 2e6cd51..0ab22c1 100644
+--- a/packages/mappings/src/mappings/discord/modules/forums/web/SortMenu.css.ts
++++ b/packages/mappings/src/mappings/discord/modules/forums/web/SortMenu.css.ts
+@@ -10,13 +10,37 @@ register((moonmap) => {
+   const name = "discord/modules/forums/web/SortMenu.css";
+   moonmap.register({
+     name,
+-    // theres no way to have this actually be non-breaking anymore, this is the only class
+-    // there are currently 37 modules that are just a single class of container
+-    find: '"container_f8b2d2"',
+-    process({ id }) {
+-      moonmap.addModule(id, name);
++    // Resolve the single-class CSS module dynamically from the sort-and-view menu
++    // so it does not break whenever Discord rotates CSS module hashes.
++    find: 'navId:"sort-and-view"',
++    process({ code }) {
++      const classMatch = code.match(
++        /className:([A-Za-z_$][\w$]*)\.[A-Za-z_$][\w$]*,children:\(0,[A-Za-z_$][\w$]*\.jsxs\)\([A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*,\{[^}]+?navId:"sort-and-view"/
++      );
++      const reqMatch = code.match(/^function\([^,]+,[^,]+,([^)]+)\)/);
++      if (!classMatch || !reqMatch) return false;
+ 
+-      mapCssExport(moonmap, name, "container");
++      const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
++      const reqParam = reqMatch[1].trim();
++      const modMatch = code.match(new RegExp(`\\b${escape(classMatch[1])}=${escape(reqParam)}\\((\\d+(?:e\\d+)?)\\)`));
++      if (!modMatch) return false;
++
++      const cssId = /^\d+e\d+$/.test(modMatch[1]) ? String(Number(modMatch[1])) : modMatch[1];
++      if (moonmap.getModuleSourceById(cssId) != null) {
++        moonmap.addModule(cssId, name);
++        mapCssExport(moonmap, name, "container");
++      } else {
++        moonmap.register({
++          name: `${name}:target`,
++          find: '"container_',
++          process({ id }) {
++            if (id !== cssId) return false;
++            moonmap.addModule(id, name);
++            mapCssExport(moonmap, name, "container");
++            return true;
++          }
++        });
++      }
+ 
+       return true;
+     }
+diff --git a/packages/mappings/src/mappings/discord/modules/guild_settings/web/AppCard.css.ts b/packages/mappings/src/mappings/discord/modules/guild_settings/web/AppCard.css.ts
+index 61c84ba..dcac7db 100644
+--- a/packages/mappings/src/mappings/discord/modules/guild_settings/web/AppCard.css.ts
++++ b/packages/mappings/src/mappings/discord/modules/guild_settings/web/AppCard.css.ts
+@@ -14,6 +14,10 @@ register((moonmap) => {
+   moonmap.register({
+     name,
+     find: ['"cardHeader_', '"inModal_'],
++    lazy: {
++      find: "renderArtisanalHack",
++      chunk: /\[(?:[\w$]+\.e\((?:"|')?\d+(?:e\d+)?(?:"|')?\),?)+\][^}]+?webpackId:\d+(?:e\d+)?,name:"ChannelSettings"/
++    },
+     process({ id }) {
+       moonmap.addModule(id, name);
+ 
+diff --git a/packages/mappings/src/mappings/discord/modules/guild_settings/web/SearchSection.css.ts b/packages/mappings/src/mappings/discord/modules/guild_settings/web/SearchSection.css.ts
+index 8034ba7..e97e124 100644
+--- a/packages/mappings/src/mappings/discord/modules/guild_settings/web/SearchSection.css.ts
++++ b/packages/mappings/src/mappings/discord/modules/guild_settings/web/SearchSection.css.ts
+@@ -24,10 +24,6 @@ register((moonmap) => {
+   moonmap.register({
+     name,
+     find: ["removeButtonContainer:", "removeButtonDisabled:"],
+-    lazy: {
+-      find: "renderArtisanalHack",
+-      chunk: /\[(?:.\.e\("\d+?"\),?)+\][^}]+?webpackId:\d+,name:"GuildSettings"/
+-    },
+     process({ id }) {
+       moonmap.addModule(id, name);
+ 
+diff --git a/packages/mappings/src/mappings/discord/modules/modals/Modals.ts b/packages/mappings/src/mappings/discord/modules/modals/Modals.ts
+index 2050ae9..05df7d6 100644
+--- a/packages/mappings/src/mappings/discord/modules/modals/Modals.ts
++++ b/packages/mappings/src/mappings/discord/modules/modals/Modals.ts
+@@ -1,5 +1,5 @@
+ // path is pure guessing as mobile doesn't use modals
+-//import { ModuleExportType } from "@moonlight-mod/moonmap";
++import { ModuleExportType } from "@moonlight-mod/moonmap";
+ 
+ import type { StoreApi, UseBoundStore } from "zustand";
+ import register from "../../../../registry";
+@@ -59,10 +59,9 @@ register((moonmap) => {
+     process({ id }) {
+       moonmap.addModule(id, name);
+ 
+-      // this module is exported as a Module, unmangled currently
+-      /*moonmap.addExport(name, "closeAllModals", {
++      moonmap.addExport(name, "closeAllModals", {
+         type: ModuleExportType.Function,
+-        find: /for\(let . of .\[.\]\)/
++        find: /for\(let . in .\)for\(let . of .\[.\]\)/
+       });
+       moonmap.addExport(name, "closeAllModalsInContext", {
+         type: ModuleExportType.Function,
+@@ -102,7 +101,7 @@ register((moonmap) => {
+       });
+       moonmap.addExport(name, "openModal", {
+         type: ModuleExportType.Function,
+-        find: "(),{modalKey:"
++        find: ",stackNextByDefault:"
+       });
+       moonmap.addExport(name, "openModalLazy", {
+         type: ModuleExportType.Function,
+@@ -125,9 +124,9 @@ register((moonmap) => {
+         find: "let{default:"
+       });
+       moonmap.addExport(name, "useModalsStore", {
+-        type: ModuleExportType.Function,
+-        find: /^.=>.\(.,.\)$/
+-      });*/
++        type: ModuleExportType.Key,
++        find: "getState"
++      });
+ 
+       return true;
+     }
+diff --git a/packages/mappings/src/mappings/discord/packages/tokens.ts b/packages/mappings/src/mappings/discord/packages/tokens.ts
+index f9ba73d..5e2ec37 100644
+--- a/packages/mappings/src/mappings/discord/packages/tokens.ts
++++ b/packages/mappings/src/mappings/discord/packages/tokens.ts
+@@ -123,7 +123,7 @@ register((moonmap) => {
+   const name = "discord/packages/tokens";
+   moonmap.register({
+     name,
+-    find: ",DeviceSettingsStore:",
++    find: ",radii:{none:0,xs:4,sm:8,",
+     process({ id }) {
+       moonmap.addModule(id, name);
+ 
+diff --git a/packages/mappings/src/mappings/discord/styles/shared/Margins.css.ts b/packages/mappings/src/mappings/discord/styles/shared/Margins.css.ts
+index fcf9bea..519ebd6 100644
+--- a/packages/mappings/src/mappings/discord/styles/shared/Margins.css.ts
++++ b/packages/mappings/src/mappings/discord/styles/shared/Margins.css.ts
+@@ -9,10 +9,11 @@ type Exports = {
+   marginBottom8: string;
+   marginTop20: string;
+   marginBottom20: string;
++  marginBottom24: string;
+   marginTop40: string;
+   marginBottom40: string;
+   marginTop60: string;
+-  marginBottom60: string;
++  marginBottom60?: string;
+   marginCenterHorz: string;
+   marginLeft8: string;
+ };
+@@ -33,10 +34,10 @@ register((moonmap) => {
+       mapCssExport(moonmap, name, "marginBottom8");
+       mapCssExport(moonmap, name, "marginTop20");
+       mapCssExport(moonmap, name, "marginBottom20");
++      mapCssExport(moonmap, name, "marginBottom24");
+       mapCssExport(moonmap, name, "marginTop40");
+       mapCssExport(moonmap, name, "marginBottom40");
+       mapCssExport(moonmap, name, "marginTop60");
+-      mapCssExport(moonmap, name, "marginBottom60");
+       mapCssExport(moonmap, name, "marginCenterHorz");
+       mapCssExport(moonmap, name, "marginLeft8");
+ 
+diff --git a/packages/mappings/src/utils.ts b/packages/mappings/src/utils.ts
+index 2b51235..9480c5a 100644
+--- a/packages/mappings/src/utils.ts
++++ b/packages/mappings/src/utils.ts
+@@ -11,11 +11,19 @@ export function mapCssExport(moonmap: Moonmap, name: string, find: string) {
+ 
+ export function registerIconModule(name: string, find: string | RegExp | (string | RegExp)[]) {
+   const exportFind = Array.isArray(find) ? find[0] : find;
++  const iconName = name.slice(name.lastIndexOf("/") + 1);
++  const escapedIconName = iconName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+ 
+   register((moonmap) => {
+     moonmap.register({
+       name,
+       find,
++      lazy: {
++        find: `"./${iconName}.web.tsx":[`,
++        chunk: new RegExp(
++          `(?<="\\./${escapedIconName}\\.web\\.tsx":\\[(?:"|')?\\d+(?:e\\d+)?(?:"|')?,\\[)\\d+(?:e\\d+)?(?:,\\d+(?:e\\d+)?)*(?=\\])`
++        )
++      },
+       process({ id }) {
+         moonmap.addModule(id, name);
+ 
+-- 
+2.56.1
+

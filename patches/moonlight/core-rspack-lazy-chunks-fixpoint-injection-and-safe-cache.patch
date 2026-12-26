@@ -1,0 +1,317 @@
+From 5bea46de8619fe322e6321c20a5c2cbad1a4b9ae Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:28:06 -0800
+Subject: [PATCH] core: support rspack numeric lazy chunks, fixpoint injection,
+ and safe cache
+
+Extract unquoted numeric and scientific-notation chunk IDs for moonmap lazy processors, normalize them to numbers for rspack's strict === checks, and flush immediately when wpRequireFetcher captures webpackRequire. Switch injectModules to full allModuleIds recording plus a fixpoint loop, extract all top-level AST require() deps, clean up uncached require.c entries on throw in wrapRequire, and preserve an already-true window._libdiscoreInitialized in analyticsHelperFix.
+
+Assisted-by: Antigravity (Gemini Neon)
+---
+ packages/core/src/patch.ts | 215 +++++++++++++++++++++++++++----------
+ 1 file changed, 160 insertions(+), 55 deletions(-)
+
+diff --git a/packages/core/src/patch.ts b/packages/core/src/patch.ts
+index 3cdfe80..4a55bda 100644
+--- a/packages/core/src/patch.ts
++++ b/packages/core/src/patch.ts
+@@ -78,6 +78,7 @@ function createSourceURL(id: string) {
+ 
+ function wrapRequire(id: string, require: WebpackRequireType): WebpackRequireType {
+   function requireWrapper(moduleId: string) {
++    const wasCached = Object.hasOwn(require.c, moduleId);
+     try {
+       if (!require.m[moduleId]) {
+         logger.error(`Module "${id}" tried to require "${moduleId}", but it is missing!`);
+@@ -85,6 +86,7 @@ function wrapRequire(id: string, require: WebpackRequireType): WebpackRequireTyp
+         return require(moduleId);
+       }
+     } catch (err) {
++      if (!wasCached) delete require.c[moduleId];
+       logger.error(`Module "${id}" failed to require "${moduleId}":`, err);
+       throw new Error(`Failed to require "${moduleId}"`);
+     }
+@@ -123,6 +125,100 @@ function patchModule(id: string, patchId: string, replaced: string, entry: Webpa
+ 
+ const previouslyPatched = new Map<string, IdentifiedPatch[]>();
+ 
++type MoonmapLazyProcessor = {
++  name: string;
++  lazy?: {
++    find: string | RegExp | (string | RegExp)[];
++    chunk: RegExp;
++  };
++};
++
++type MoonmapInternals = {
++  processors: MoonmapLazyProcessor[];
++  mustForceLoad: Set<string>;
++};
++
++const triggeredLazyProcessors = new Set<string>();
++
++function queueMoonmapLazyChunks(code: string) {
++  const moonmap = moonlight.moonmap as unknown as MoonmapInternals;
++  if (!Array.isArray(moonmap.processors) || !(moonmap.mustForceLoad instanceof Set)) return;
++
++  for (const processor of moonmap.processors) {
++    if (processor.lazy == null || triggeredLazyProcessors.has(processor.name)) continue;
++
++    const def = processor.lazy;
++    const finds = Array.isArray(def.find) ? def.find : [def.find];
++    const matched = finds.every((find) => (typeof find === "string" ? code.indexOf(find) !== -1 : find.test(code)));
++    if (!matched) continue;
++
++    const loader = code.match(def.chunk);
++    if (!loader) continue;
++
++    let chunkIds = [...loader[0].matchAll(/\.e\((?:"|')?(\d+(?:e\d+)?)(?:"|')?\)/g)].map(([, id]) => id);
++    if (chunkIds.length === 0) {
++      chunkIds = [...loader[0].matchAll(/"(\d+(?:e\d+)?)"/g)].map(([, id]) => id);
++    }
++    if (chunkIds.length === 0) {
++      chunkIds = [...(loader[1] ?? loader[0]).matchAll(/\b(\d+(?:e\d+)?)\b/g)].map(([, id]) => id);
++    }
++
++    if (chunkIds.length > 0) {
++      triggeredLazyProcessors.add(processor.name);
++      for (const chunkId of chunkIds) {
++        const normalized = /^\d+(?:e\d+)?$/.test(chunkId) ? String(Number(chunkId)) : chunkId;
++        moonmap.mustForceLoad.add(normalized);
++      }
++    }
++  }
++}
++
++function flushLazyModules() {
++  if (webpackRequire == null) return;
++  for (const id of moonlight.moonmap.getLazyModules()) {
++    const chunkId = /^\d+(?:e\d+)?$/.test(id) ? Number(id) : id;
++    Promise.resolve(webpackRequire.e(chunkId)).catch((err) => {
++      logger.warn(`Failed to force-load lazy chunk "${id}":`, err);
++    });
++  }
++}
++
++function extractTopLevelRequireDeps(body: any, reqParam: string): string[] {
++  const deps = new Set<string>();
++  function walk(node: any) {
++    if (node == null || typeof node !== "object") return;
++    if (
++      node.type === "FunctionDeclaration" ||
++      node.type === "FunctionExpression" ||
++      node.type === "ArrowFunctionExpression"
++    ) {
++      return;
++    }
++    if (node.type === "CallExpression" && node.callee?.type === "Identifier" && node.callee.name === reqParam) {
++      const arg = node.arguments?.[0];
++      if (arg?.type === "Literal" && (typeof arg.value === "number" || typeof arg.value === "string")) {
++        deps.add(arg.value.toString());
++      }
++    }
++    for (const key of Object.keys(node)) {
++      if (key === "loc" || key === "start" || key === "end") continue;
++      const val = node[key];
++      if (Array.isArray(val)) {
++        for (const item of val) walk(item);
++      } else if (val != null && typeof val === "object" && typeof val.type === "string") {
++        walk(val);
++      }
++    }
++  }
++
++  if (Array.isArray(body?.body)) {
++    for (const stmt of body.body) walk(stmt);
++  } else {
++    walk(body);
++  }
++  return Array.from(deps);
++}
++
+ function patchModules(entry: WebpackJsonpEntry[1], chunkId?: WebpackJsonpEntry[0]) {
+   // Populate the module cache
+   for (const [id, func] of Object.entries(entry)) {
+@@ -141,6 +237,7 @@ function patchModules(entry: WebpackJsonpEntry[1], chunkId?: WebpackJsonpEntry[0
+       moduleCache[id] = func.toString().replace(/\n/g, "");
+       try {
+         moonlight.moonmap.parseScript(id, moduleCache[id]);
++        queueMoonmapLazyChunks(moduleCache[id]);
+       } catch (err) {
+         logger.error("Failed to parse script for LunAST", id, err);
+       }
+@@ -355,21 +452,13 @@ function injectModules(entry: WebpackJsonpEntry[1], splice?: boolean, fullEntry?
+         continue;
+       }
+       const reqParam = modExpr.params[2]?.name;
+-      const dependencies = [{ id: moduleId }];
+-      for (const node of modExpr.body.body) {
+-        if (node.type !== "VariableDeclaration") continue;
+-
+-        for (const dec of node.declarations) {
+-          const expr = dec.init;
+-          if (expr == null) continue;
+-          if (expr.type !== "CallExpression") continue;
+-          if (!(expr.callee.type === "Identifier" && expr.callee.name === reqParam)) continue;
+-
+-          const id = expr.arguments?.[0]?.value;
+-
+-          if (id != null) dependencies.push({ id });
++      const depIds = new Set<string>([moduleId.toString()]);
++      if (reqParam != null) {
++        for (const depId of extractTopLevelRequireDeps(modExpr.body, reqParam)) {
++          depIds.add(depId);
+         }
+       }
++      const dependencies = Array.from(depIds, (id) => ({ id }));
+ 
+       if (dependencies.length > 0) {
+         registerWebpackModule({
+@@ -387,51 +476,59 @@ function injectModules(entry: WebpackJsonpEntry[1], splice?: boolean, fullEntry?
+     }
+   }
+ 
+-  if (webpackRequire != null) {
+-    for (const id of moonlight.moonmap.getLazyModules()) {
+-      webpackRequire.e(id);
+-    }
+-  }
++  flushLazyModules();
+ 
+   for (const [modId, mod] of Object.entries(entry)) {
+     allModuleIds.add(modId.toString());
+ 
++    if (!webpackModules.size) continue;
+     const modStr = mod.toString();
+     for (const wpModule of webpackModules) {
+-      const id = depToString(wpModule);
+-      if (wpModule.dependencies) {
+-        const deps = new Set(wpModule.dependencies);
++      if (!wpModule.dependencies?.length) continue;
++
++      const remaining = wpModule.dependencies.filter((dep) => {
++        if (typeof dep === "string") return !modStr.includes(dep);
++        if (dep instanceof RegExp) return !dep.test(modStr);
++        return true;
++      });
+ 
+-        // FIXME: This dependency resolution might fail if the things we want
++      if (remaining.length !== wpModule.dependencies.length) {
++        wpModule.dependencies = remaining;
++      }
++    }
++  }
++
++  let progress = true;
++  while (progress && webpackModules.size > 0) {
++    progress = false;
++
++    for (const wpModule of Array.from(webpackModules)) {
++      const id = depToString(wpModule);
++      if (wpModule.dependencies?.length) {
++        // FIXME: String/RegExp dependencies might fail if the things we want
+         // got injected earlier. If weird dependencies fail, this is likely why.
+-        if (deps.size) {
+-          for (const dep of deps) {
+-            if (typeof dep === "string") {
+-              if (modStr.includes(dep)) deps.delete(dep);
+-            } else if (dep instanceof RegExp) {
+-              if (dep.test(modStr)) deps.delete(dep);
+-            } else if (
+-              dep.ext != null
+-                ? injectedWpModules.find((x) => x.ext === dep.ext && x.id === dep.id)
+-                : injectedWpModules.find((x) => x.id === dep.id) || allModuleIds.has(dep.id.toString())
+-            ) {
+-              deps.delete(dep);
+-            }
+-          }
++        const remaining = wpModule.dependencies.filter((dep) => {
++          if (typeof dep === "string" || dep instanceof RegExp) return true;
++          const satisfied =
++            dep.ext != null
++              ? injectedWpModules.some((x) => x.ext === dep.ext && x.id === dep.id)
++              : injectedWpModules.some((x) => x.ext == null && x.id === dep.id) || allModuleIds.has(dep.id.toString());
++          return !satisfied;
++        });
+ 
+-          wpModule.dependencies = Array.from(deps);
+-          if (deps.size !== 0) {
+-            continue;
+-          }
++        wpModule.dependencies = remaining;
++        if (remaining.length !== 0) {
++          continue;
+         }
+       }
+ 
+       webpackModules.delete(wpModule);
+       moonlight.pendingModules.delete(wpModule);
+       injectedWpModules.push(wpModule);
+-      allModuleIds.add(wpModule.ext != null ? `${wpModule.ext}_${wpModule.id}` : wpModule.id);
++      allModuleIds.add(id);
+ 
+       inject = true;
++      progress = true;
+ 
+       if (wpModule.run) {
+         modules[id] = wpModule.run;
+@@ -447,8 +544,6 @@ function injectModules(entry: WebpackJsonpEntry[1], splice?: boolean, fullEntry?
+         if (wpModule.entrypoint) entrypoints.push(id);
+       }
+     }
+-
+-    if (!webpackModules.size) break;
+   }
+ 
+   if (inject) {
+@@ -515,6 +610,7 @@ export async function installWebpackPatcher() {
+ 
+   const wpRequireFetcher: WebpackModuleFunc = (_module, _exports, require) => {
+     webpackRequire = require;
++    flushLazyModules();
+   };
+   wpRequireFetcher.__moonlight = true;
+   webpackModules.add({
+@@ -529,18 +625,27 @@ export async function installWebpackPatcher() {
+       {
+         match: /=performance\.now\(\),(\i)=(.+?:null);(\i)\.extendSuperProperties\({launch_signature:\i}\);/,
+         replacement: (_, sigVar, launch_signature, PropertiesHelper) => `=performance.now(),${sigVar}=null;
+-        let _libdiscoreInitialized=false;
+-        Object.defineProperty(window,"_libdiscoreInitialized",{
+-          set: (x)=>{
+-            _libdiscoreInitialized = x;
+-            const sig = ${launch_signature};
+-            ${sigVar} = sig;
+-            ${PropertiesHelper}.extendSuperProperties({
+-              launch_signature: sig
+-            });
+-          },
+-          get: () => _libdiscoreInitialized
+-        });`
++        let _libdiscoreInitialized=Boolean(window._libdiscoreInitialized);
++        if(_libdiscoreInitialized){
++          const sig = ${launch_signature};
++          ${sigVar} = sig;
++          ${PropertiesHelper}.extendSuperProperties({
++            launch_signature: sig
++          });
++        }else{
++          Object.defineProperty(window,"_libdiscoreInitialized",{
++            configurable: true,
++            set: (x)=>{
++              _libdiscoreInitialized = x;
++              const sig = ${launch_signature};
++              ${sigVar} = sig;
++              ${PropertiesHelper}.extendSuperProperties({
++                launch_signature: sig
++              });
++            },
++            get: () => _libdiscoreInitialized
++          });
++        }`
+       }
+     ],
+     ext: "analyticsHelperFix",
+-- 
+2.56.1
+

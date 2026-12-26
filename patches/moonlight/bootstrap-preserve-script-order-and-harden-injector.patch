@@ -1,0 +1,221 @@
+From 4993cbddb5c030e4addf2b4715f5d6d0b2118c32 Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:27:48 -0800
+Subject: [PATCH] bootstrap: preserve script execution order and harden
+ Electron injector/preload
+
+Set async = false on recreated <script> elements in web-preload so Discord's deferred scripts evaluate in document order instead of racing web.js and poisoning rspack's module cache. Snapshot live DOM collections before mutation, check elemByTag("*") immediately in node-preload, and isolate stophack webRequest state per session/webContentsId in injector while guarding optional preload and missing responseHeaders.
+
+Assisted-by: Antigravity (Gemini Neon)
+---
+ packages/injector/src/index.ts     | 69 +++++++++++++++++++-----------
+ packages/node-preload/src/index.ts | 28 +++++++-----
+ packages/web-preload/src/index.ts  | 11 ++---
+ 3 files changed, 68 insertions(+), 40 deletions(-)
+
+diff --git a/packages/injector/src/index.ts b/packages/injector/src/index.ts
+index c80eff7..5a82c2f 100644
+--- a/packages/injector/src/index.ts
++++ b/packages/injector/src/index.ts
+@@ -15,7 +15,8 @@ import electron, {
+   app,
+   type BrowserWindowConstructorOptions,
+   BrowserWindow as ElectronBrowserWindow,
+-  ipcMain
++  ipcMain,
++  type Session
+ } from "electron";
+ 
+ const logger = new Logger("injector");
+@@ -24,6 +25,9 @@ let oldPreloadPath: string | undefined;
+ let corsAllow: string[] = [];
+ let blockedUrls: RegExp[] = [];
+ let injectorConfig: InjectorConfig | undefined;
++const patchedSessions = new WeakSet<Session>();
++const mainWebContentsIds = new Set<number>();
++const blockedMainFrames = new Map<number, string>();
+ 
+ ipcMain.on(constants.ipcGetOldPreloadPath, (e) => {
+   e.returnValue = oldPreloadPath;
+@@ -48,7 +52,7 @@ ipcMain.handle(constants.ipcSetBlockedList, (_, list: string[]) => {
+   const compiled = list
+     .map((pattern) => {
+       const match = pattern.match(reMatchPattern);
+-      if (!match?.groups) return [];
++      if (!match?.groups) return null;
+ 
+       let regex = "";
+       if (match.groups.scheme === "*") regex += ".+?";
+@@ -62,11 +66,11 @@ ipcMain.handle(constants.ipcSetBlockedList, (_, list: string[]) => {
+       }
+       regex += escapeRegExp(parts.join("."));
+ 
+-      regex += `\\/${escapeRegExp(match.groups.path).replace("\\*", ".*?")}`;
++      regex += `\\/${escapeRegExp(match.groups.path ?? "").replaceAll("\\*", ".*?")}`;
+ 
+       return new RegExp(`^${regex}$`);
+     })
+-    .filter(Boolean) as RegExp[];
++    .filter((u): u is RegExp => u != null);
+ 
+   blockedUrls = compiled;
+ });
+@@ -107,7 +111,7 @@ function patchCsp(headers: Record<string, string[]>, extensionCspOverrides: Reco
+ 
+ class BrowserWindow extends ElectronBrowserWindow {
+   constructor(opts: BrowserWindowConstructorOptions) {
+-    const isMainWindow = opts.webPreferences!.preload!.indexOf("discord_desktop_core") > -1;
++    const isMainWindow = (opts.webPreferences?.preload?.indexOf("discord_desktop_core") ?? -1) > -1;
+ 
+     if (isMainWindow) {
+       if (!oldPreloadPath) oldPreloadPath = opts.webPreferences!.preload;
+@@ -119,9 +123,22 @@ class BrowserWindow extends ElectronBrowserWindow {
+ 
+     super(opts);
+ 
++    if (isMainWindow) {
++      const wcId = this.webContents.id;
++      mainWebContentsIds.add(wcId);
++      this.webContents.once("destroyed", () => {
++        mainWebContentsIds.delete(wcId);
++        blockedMainFrames.delete(wcId);
++      });
++    }
++
+     // Event for when a window is created
+     moonlightHost.events.emit("window-created", this, isMainWindow);
+ 
++    const session = this.webContents.session;
++    if (patchedSessions.has(session)) return;
++    patchedSessions.add(session);
++
+     const extensionCspOverrides: Record<string, string[]> = {};
+ 
+     {
+@@ -134,7 +151,7 @@ class BrowserWindow extends ElectronBrowserWindow {
+       }
+     }
+ 
+-    this.webContents.session.webRequest.onHeadersReceived((details, cb) => {
++    session.webRequest.onHeadersReceived((details, cb) => {
+       if (details.responseHeaders != null) {
+         // Patch CSP so things can use externally hosted assets
+         if (details.resourceType === "mainFrame") {
+@@ -152,30 +169,34 @@ class BrowserWindow extends ElectronBrowserWindow {
+           details.responseHeaders[key] = ["*"];
+         }
+ 
+-        moonlightHost.events.emit("headers-received", details, isMainWindow);
++        const isMain = details.webContentsId != null && mainWebContentsIds.has(details.webContentsId);
++        moonlightHost.events.emit("headers-received", details, isMain);
+ 
+         cb({ cancel: false, responseHeaders: details.responseHeaders });
++      } else {
++        cb({ cancel: false });
+       }
+     });
+ 
+-    let blockScripts = false;
+-    let mainUrl = "";
+-    this.webContents.session.webRequest.onBeforeRequest((details, cb) => {
++    session.webRequest.onBeforeRequest((details, cb) => {
+       // {{{ fix race conditions when reloading scripts for stophack
+-      if (
+-        details.resourceType === "mainFrame" &&
+-        details.url.includes("discord.com") &&
+-        !details.url.includes("/popout")
+-      ) {
+-        mainUrl = details.url;
+-        blockScripts = true;
+-      }
+-      if (blockScripts && details.resourceType === "script") {
+-        cb({ cancel: true });
+-        return;
+-      }
+-      if (mainUrl !== "" && blockScripts && details.url === mainUrl && details.resourceType !== "mainFrame") {
+-        blockScripts = false;
++      const wcId = details.webContentsId;
++      if (wcId != null) {
++        if (
++          details.resourceType === "mainFrame" &&
++          details.url.includes("discord.com") &&
++          !details.url.includes("/popout")
++        ) {
++          blockedMainFrames.set(wcId, details.url);
++        }
++        const mainUrl = blockedMainFrames.get(wcId);
++        if (mainUrl != null && details.resourceType === "script") {
++          cb({ cancel: true });
++          return;
++        }
++        if (mainUrl != null && details.url === mainUrl && details.resourceType !== "mainFrame") {
++          blockedMainFrames.delete(wcId);
++        }
+       }
+       // }}}
+ 
+diff --git a/packages/node-preload/src/index.ts b/packages/node-preload/src/index.ts
+index b7813ea..2862c6f 100644
+--- a/packages/node-preload/src/index.ts
++++ b/packages/node-preload/src/index.ts
+@@ -176,15 +176,21 @@ if (isOverlay) {
+     return defVal;
+   };
+   const elemByTag = (tag: string, i?: number) => getOwnProp(document.getElementsByTagName(tag), i || 0);
+-  const observer = new MutationObserver(() => {
+-    if (elemByTag("*")) {
+-      observer.disconnect();
+-
+-      setTimeout(() => {
+-        window.stop();
+-        doInit();
+-      }, 0);
+-    }
+-  });
+-  observer.observe(document, { childList: true, subtree: true });
++  const startInit = () => {
++    setTimeout(() => {
++      window.stop();
++      doInit();
++    }, 0);
++  };
++  if (elemByTag("*")) {
++    startInit();
++  } else {
++    const observer = new MutationObserver(() => {
++      if (elemByTag("*")) {
++        observer.disconnect();
++        startInit();
++      }
++    });
++    observer.observe(document, { childList: true, subtree: true });
++  }
+ }
+diff --git a/packages/web-preload/src/index.ts b/packages/web-preload/src/index.ts
+index 424d7c4..c04ea4c 100644
+--- a/packages/web-preload/src/index.ts
++++ b/packages/web-preload/src/index.ts
+@@ -78,14 +78,15 @@ async function load() {
+   const oldRoot = document.documentElement;
+   const newRoot = newDocument.documentElement;
+ 
+-  for (const attr of oldRoot.attributes) oldRoot.removeAttributeNode(attr);
+-  for (const attr of newRoot.attributes) oldRoot.setAttributeNode(attr.cloneNode() as Attr);
++  for (const attr of Array.from(oldRoot.attributes)) oldRoot.removeAttributeNode(attr);
++  for (const attr of Array.from(newRoot.attributes)) oldRoot.setAttributeNode(attr.cloneNode() as Attr);
+   oldRoot.replaceChildren(...newRoot.children);
+ 
+-  // force all scripts to re-evaluate
+-  for (const script of document.getElementsByTagName("script")) {
++  // force all scripts to re-evaluate in document order
++  for (const script of Array.from(document.getElementsByTagName("script"))) {
+     const newScript = document.createElement("script");
+-    for (const attr of script.attributes) {
++    newScript.async = false;
++    for (const attr of Array.from(script.attributes)) {
+       if (attr.name === "src" && attr.value.includes("/sentry.")) continue;
+       newScript.setAttribute(attr.name, attr.value);
+     }
+-- 
+2.56.1
+

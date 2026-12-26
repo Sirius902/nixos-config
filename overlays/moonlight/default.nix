@@ -10,8 +10,11 @@ final: prev: {
       (prevAttrs.patches or [])
       ++ [
         # TODO(Sirius902) Drop once upstream moonlight has its own fixes for these.
-        ../../patches/moonlight/fix-settings-entry-and-stale-finds.patch
-        ../../patches/moonlight/run-discord-scripts-in-document-order.patch
+        ../../patches/moonlight/bootstrap-preserve-script-order-and-harden-injector.patch
+        ../../patches/moonlight/core-rspack-lazy-chunks-fixpoint-injection-and-safe-cache.patch
+        ../../patches/moonlight/spacepack-avoid-eager-require-in-lazyload.patch
+        ../../patches/moonlight/mappings-update-finds-remaps-and-minimal-lazy-loaders.patch
+        ../../patches/moonlight/core-extensions-canary-patches-and-lazy-deps.patch
       ];
     pnpmDeps = prevAttrs.pnpmDeps.override {
       hash = "sha256-g1wlpbUlGwE3Chrry89gJX2+3+jY/jyXYwiAWAfoHlA=";

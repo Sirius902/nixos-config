@@ -1,0 +1,82 @@
+From 79247867b6a55054f5251daa1c656b57896ca9ab Mon Sep 17 00:00:00 2001
+From: Sirius902 <10891979+Sirius902@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:28:27 -0800
+Subject: [PATCH] spacepack: avoid eager require in lazyLoad and support rspack
+ chunk IDs
+
+Scan spacepack.modules directly in lazyLoad instead of calling findByCode so lazy-loader modules are not prematurely executed and cache-poisoned before sibling chunks arrive. Extract unquoted numeric and scientific-notation .e(...) chunk IDs, pass numeric IDs as numbers to webpackRequire.e, normalize scientific-notation module IDs, and delete uncached cache entries on throw in findByCode.
+
+Assisted-by: Antigravity (Gemini Neon)
+---
+ .../src/spacepack/webpackModules/spacepack.ts | 28 ++++++++++++++-----
+ 1 file changed, 21 insertions(+), 7 deletions(-)
+
+diff --git a/packages/core-extensions/src/spacepack/webpackModules/spacepack.ts b/packages/core-extensions/src/spacepack/webpackModules/spacepack.ts
+index 7f8cb0f..54c8d54 100644
+--- a/packages/core-extensions/src/spacepack/webpackModules/spacepack.ts
++++ b/packages/core-extensions/src/spacepack/webpackModules/spacepack.ts
+@@ -61,9 +61,11 @@ export const spacepack: Spacepack = {
+         //return cache[id];
+ 
+         let exports: any;
++        const wasCached = Object.hasOwn(cache, id);
+         try {
+           exports = require(id);
+         } catch (e) {
++          if (!wasCached) delete cache[id];
+           logger.error(`findByCode: Error requiring module "${id}": `, args, e);
+         }
+ 
+@@ -228,21 +230,32 @@ export const spacepack: Spacepack = {
+     chunk = processFind(chunk);
+     module = processFind(module);
+ 
+-    const mod = Array.isArray(find) ? spacepack.findByCode(...find) : spacepack.findByCode(find);
+-    if (mod.length < 1) {
++    const finds = (Array.isArray(find) ? find : [find]).map((item) => processFind(item));
++    const matchEntry = Object.entries(modules).find(([_id, mod]) => {
++      const src = mod.toString();
++      return finds.every((item) => {
++        if (item instanceof RegExp && item.global) item.lastIndex = 0;
++        return testFind(src, item);
++      });
++    });
++    if (!matchEntry) {
+       logger.warn("lazyLoad: Module find failed", find, chunk, module, new Error().stack!.substring(5));
+       return Promise.reject("Module find failed");
+     }
+ 
+-    const findId = mod[0].id;
+-    const findCode = webpackRequire.m[findId].toString().replace(/\n/g, "");
++    const findCode = matchEntry[1].toString().replace(/\n/g, "");
+ 
+     let chunkIds: string[] = [];
+     if (chunk.flags.includes("g")) {
+       chunkIds = [...findCode.matchAll(chunk)].map(([, id]) => id);
+     } else {
+       const match = findCode.match(chunk);
+-      if (match) chunkIds = [...match[0].matchAll(/"(\d+)"/g)].map(([, id]) => id);
++      if (match) {
++        chunkIds = [...match[0].matchAll(/\.e\((?:"|')?(\d+(?:e\d+)?)(?:"|')?\)/g)].map(([, id]) => id);
++        if (chunkIds.length === 0) {
++          chunkIds = [...match[0].matchAll(/"(\d+(?:e\d+)?)"/g)].map(([, id]) => id);
++        }
++      }
+     }
+ 
+     if (chunkIds.length === 0) {
+@@ -256,8 +269,9 @@ export const spacepack: Spacepack = {
+       return Promise.reject("Module ID match failed");
+     }
+ 
+-    await Promise.all(chunkIds.map((c) => webpackRequire.e(c)));
+-    return webpackRequire(moduleId);
++    await Promise.all(chunkIds.map((c) => webpackRequire.e(/^\d+(?:e\d+)?$/.test(c) ? Number(c) : c)));
++    const normalizedModuleId = /^\d+e\d+$/.test(moduleId) ? String(Number(moduleId)) : moduleId;
++    return webpackRequire(normalizedModuleId);
+   },
+ 
+   filterReal(modules: WebpackModule[]) {
+-- 
+2.56.1
+
