@@ -90,7 +90,6 @@
     pkgs.nvd
     pkgs.parted
     pkgs.ripgrep
-    pkgs.sops
     pkgs.usbutils
     pkgs.xxd
   ];

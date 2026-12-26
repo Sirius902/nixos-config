@@ -10,8 +10,10 @@
   ];
 
   home.packages = [
+    pkgs.age
     pkgs.antigravity-cli
     pkgs.claude-code
     pkgs.codex
+    pkgs.sops
   ];
 }
