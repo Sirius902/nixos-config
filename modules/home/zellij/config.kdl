@@ -32,7 +32,6 @@ keybinds preset="unlock-first" unlock="Alt g" {
         bind "v" { NewPane "Right"; SwitchToMode "Locked"; }
         bind "x" { CloseFocus; SwitchToMode "Locked"; }
         bind "c" { NewTab; SwitchToMode "Locked"; }
-        bind "/" { SwitchToMode "EnterSearch"; SearchInput 0; }
         bind "e" { EditScrollback; SwitchToMode "Locked"; }
         bind "w" {
             LaunchOrFocusPlugin "session-manager" {
@@ -44,6 +43,15 @@ keybinds preset="unlock-first" unlock="Alt g" {
         bind ";" { FocusLastPane; SwitchToMode "Locked"; }
         bind "Tab" { ToggleTab; SwitchToMode "Locked"; }
         bind "Space" { NextSwapLayout; SwitchToMode "Locked"; }
+        bind "1" { GoToTab 1; SwitchToMode "Locked"; }
+        bind "2" { GoToTab 2; SwitchToMode "Locked"; }
+        bind "3" { GoToTab 3; SwitchToMode "Locked"; }
+        bind "4" { GoToTab 4; SwitchToMode "Locked"; }
+        bind "5" { GoToTab 5; SwitchToMode "Locked"; }
+        bind "6" { GoToTab 6; SwitchToMode "Locked"; }
+        bind "7" { GoToTab 7; SwitchToMode "Locked"; }
+        bind "8" { GoToTab 8; SwitchToMode "Locked"; }
+        bind "9" { GoToTab 9; SwitchToMode "Locked"; }
     }
     pane {
         bind "m" { TogglePaneInGroup; }
@@ -53,7 +61,7 @@ keybinds preset="unlock-first" unlock="Alt g" {
         bind "<" { MoveTab "Left"; }
         bind ">" { MoveTab "Right"; }
     }
-    scroll {
+    shared_among "normal" "scroll" "search" {
         bind "/" { SwitchToMode "EnterSearch"; SearchInput 0; }
     }
 }
