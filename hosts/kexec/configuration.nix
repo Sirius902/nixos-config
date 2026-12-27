@@ -16,9 +16,6 @@
 
   boot.consoleLogLevel = 3;
 
-  services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
-  users.users.root.openssh.authorizedKeys.keys = import ../../homes/chris/ssh-authorized-keys.nix;
-
   # Bundle kexec-tools (doas resets PATH), use kexec_file_load for UEFI handoff,
   # and go through systemd so ZFS pools sync cleanly before jumping.
   system.build.kexecScript = lib.mkForce (pkgs.writeShellScript "kexec-boot" ''

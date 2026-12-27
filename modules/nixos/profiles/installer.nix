@@ -4,7 +4,9 @@
   options,
   pkgs,
   ...
-}: {
+}: let
+  sshKeys = import ../../../homes/chris/ssh-authorized-keys.nix;
+in {
   imports = [
     ../kernel.nix
     ../openssh.nix
@@ -22,8 +24,12 @@
     pkgs.smartmontools
   ];
 
+  services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
+
+  users.users.root.openssh.authorizedKeys.keys = sshKeys;
+
   users.users.nixos = {
-    openssh.authorizedKeys.keys = import ../../../homes/chris/ssh-authorized-keys.nix;
+    openssh.authorizedKeys.keys = sshKeys;
   };
 
   # TODO(Sirius902) Drop once nixpkgs stops callPackage-injecting pkgs.symlinks
