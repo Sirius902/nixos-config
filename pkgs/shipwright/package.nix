@@ -24,6 +24,8 @@
   libicns,
   libzip,
   nlohmann_json,
+  fmt,
+  pegtl,
   spdlog,
   fixDarwinDylibNames,
   applyPatches,
@@ -38,6 +40,7 @@
   appName ? "soh",
   desktopName ? "Ship of Harkinian",
   hasAssetsLicense ? true,
+  hasRandoLogic ? true,
 }:
 stdenv.mkDerivation (finalAttrs: let
   # The following would normally get fetched at build time, or a specific version is required
@@ -133,6 +136,17 @@ stdenv.mkDerivation (finalAttrs: let
     tag = "macOS13_iOS16";
     hash = "sha256-CSYIpmq478bla2xoPL/cGYKIWAeiORxyFFZr0+ixd7I=";
   };
+
+  rlsCmakeArgs = [
+    "-DCMAKE_BUILD_TYPE=Release"
+    (lib.cmakeFeature "FETCHCONTENT_TRY_FIND_PACKAGE_MODE" "ALWAYS")
+    (lib.cmakeBool "CMAKE_FIND_PACKAGE_TARGETS_GLOBAL" true)
+    (lib.cmakeBool "CMAKE_CXX_SCAN_FOR_MODULES" false)
+    "-DCMAKE_C_COMPILER=\${CMAKE_C_COMPILER}"
+    "-DCMAKE_CXX_COMPILER=\${CMAKE_CXX_COMPILER}"
+    "-DCMAKE_AR=\${CMAKE_AR}"
+    "-DCMAKE_RANLIB=\${CMAKE_RANLIB}"
+  ];
 in {
   pname = "shipwright";
   version = "9.3.3-unstable-2026-12-27";
@@ -183,6 +197,10 @@ in {
       libogg
       libvorbis
       bzip2
+    ]
+    ++ lib.optionals hasRandoLogic [
+      fmt
+      pegtl
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       libGL
@@ -239,17 +257,31 @@ in {
     cmakeFlags+=("-DFETCHCONTENT_SOURCE_DIR_ZLIB=$PWD/zlib-src")
   '';
 
-  postPatch = ''
-    gitCommitHash="${
-      if (finalAttrs.src.tag or null) == null
-      then lib.substring 0 7 finalAttrs.src.rev
-      else "$(cat GIT_COMMIT_HASH)"
-    }"
-    substituteInPlace soh/src/boot/build.c.in \
-      --replace-fail "@CMAKE_PROJECT_GIT_BRANCH@" "" \
-      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_HASH@" "$gitCommitHash" \
-      --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_TAG@" "${lib.optionalString ((finalAttrs.src.tag or null) != null) finalAttrs.src.tag}"
-  '';
+  postPatch =
+    ''
+      gitCommitHash="${
+        if (finalAttrs.src.tag or null) == null
+        then lib.substring 0 7 finalAttrs.src.rev
+        else "$(cat GIT_COMMIT_HASH)"
+      }"
+      substituteInPlace soh/src/boot/build.c.in \
+        --replace-fail "@CMAKE_PROJECT_GIT_BRANCH@" "" \
+        --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_HASH@" "$gitCommitHash" \
+        --replace-fail "@CMAKE_PROJECT_GIT_COMMIT_TAG@" "${lib.optionalString ((finalAttrs.src.tag or null) != null) finalAttrs.src.tag}"
+    ''
+    + lib.optionalString hasRandoLogic ''
+      # ExternalProject_Add drops parent cmakeFlags; imported targets need global
+      # scope because RandoLogicScript calls FetchContent inside subdirs whose
+      # targets sibling subdirs link.
+      substituteInPlace soh/soh/Enhancements/randomizer/logic/cmake/RandoLogic.cmake \
+        --replace-fail '"-DCMAKE_BUILD_TYPE=Release"' \
+        '${lib.concatMapStringsSep " " (arg: ''"${arg}"'') rlsCmakeArgs}'
+
+      # The soh transpiler never emits rls_match.h; leaving it in OUTPUT makes
+      # ninja re-run codegen and relink soh during installPhase.
+      substituteInPlace soh/soh/Enhancements/randomizer/logic/cmake/RandoLogic.cmake \
+        --replace-fail '"''${RLS_OUTPUT_DIR}/rls_match.h"' ""
+    '';
 
   postBuild = ''
     cp ${sdl_gamecontrollerdb}/share/gamecontrollerdb.txt gamecontrollerdb.txt
@@ -304,6 +336,9 @@ in {
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/libgfxd ${libgfxd}/LICENSE
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/libultraship ../libultraship/LICENSE
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/thread_pool ${thread_pool}/LICENSE.txt
+    ''
+    + lib.optionalString hasRandoLogic ''
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/ShipOfHarkinian-RandoLogic ../soh/soh/Enhancements/randomizer/logic/LICENSE
     ''
     + lib.optionalString hasAssetsLicense ''
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../ASSETS-LICENSE.md ../CREDITS.md

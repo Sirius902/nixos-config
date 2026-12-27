@@ -41,6 +41,7 @@
       appName = "soh-stable";
       desktopName = "Ship of Harkinian (Stable)";
       hasAssetsLicense = false;
+      hasRandoLogic = false;
     })
     .overrideAttrs (import ./shipwright/stable.nix {inherit (pkgs) lib nix-update-script stdenv;});
   shipwright-ap = pkgs.callPackage ./shipwright/ap/package.nix {};
