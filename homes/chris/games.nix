@@ -50,7 +50,7 @@ in {
       WAYLANDDRV_FOCUS_LOSS = "0";
     };
 
-    my.games.packages = [
+    my.games.packages = lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) [
       (pkgs.bottles.override {
         removeWarningPopup = true;
       })

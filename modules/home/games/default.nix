@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  lib,
+  pkgs,
+  ...
+}: {
   imports = [
     ./options.nix
     ./_2ship2harkinian.nix
@@ -7,7 +11,7 @@
     ./zelda64recomp.nix
   ];
 
-  my.games.packages = [
+  my.games.packages = lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) [
     pkgs.archipelago
     pkgs.loot
     pkgs.poptracker

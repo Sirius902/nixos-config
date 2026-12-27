@@ -20,11 +20,13 @@
 in {
   imports = [./options.nix];
 
-  my.games.packages = [
-    pkgs.dusklight
-    pkgs.dusklight-ap
-  ];
+  config = lib.mkIf (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.dusklight) {
+    my.games.packages = [
+      pkgs.dusklight
+      pkgs.dusklight-ap
+    ];
 
-  home.file = modLinks.homeFile;
-  xdg.dataFile = modLinks.dataFile;
+    home.file = modLinks.homeFile;
+    xdg.dataFile = modLinks.dataFile;
+  };
 }
