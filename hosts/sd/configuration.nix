@@ -16,5 +16,10 @@
     pkgs.wakeonlan
   ];
 
-  sdImage.compressImage = false;
+  sdImage = {
+    compressImage = false;
+    # Avoid colliding with stock NixOS SD images (`NIXOS_SD`) when booting from
+    # USB alongside an existing SD card.
+    rootVolumeLabel = "NIXOS_INSTALLER";
+  };
 }
