@@ -92,6 +92,10 @@
             host = "raspberrypi";
           };
 
+          nixypi = self.lib.nixosSystem {
+            host = "nixypi";
+          };
+
           sd = self.lib.nixosSystem {
             host = "sd";
             setHostName = false;
