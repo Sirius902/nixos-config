@@ -76,16 +76,13 @@ in
     cmakeFlags =
       [
         (lib.cmakeBool "CMAKE_FIND_PACKAGE_TARGETS_GLOBAL" true)
+        # No C++20 module units are shipped; CMP0155 scanning fails under
+        # nixpkgs' unwrapped clang-scan-deps and wastes build steps under GCC.
+        (lib.cmakeBool "CMAKE_CXX_SCAN_FOR_MODULES" false)
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_BATTERY-EMBED" "${battery-embed-src}")
         (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_YAML-CPP" "${yaml-cpp-src}")
         (lib.cmakeFeature "DUSKLIGHT_DIR" "${dusklight.src}")
         (lib.cmakeBool "BUILD_SHARED_LIBS" false)
-      ]
-      ++ lib.optionals stdenv.cc.isClang [
-        # Nothing here imports a C++20 module, and the scan CMP0155 forces on
-        # anyway runs clang-scan-deps outside the cc wrapper that puts libc++
-        # on the include path.
-        (lib.cmakeBool "CMAKE_CXX_SCAN_FOR_MODULES" false)
       ]
       ++ lib.optionals stdenv.hostPlatform.isDarwin [
         # A game-feature mod links against the game binary with -bundle_loader;
