@@ -21,4 +21,6 @@ relevant doc before changing anything it covers.
   netboot server, and rescuing `hee-ho`.
 - `docs/savesync.md`: operating `savesync`, formatting `nixypi`'s external SSD,
   setting up replication, and migrating primary between hosts.
+- `docs/aurora.md`: migrating, configuring, updating, and recovering the Aurora
+  Silicon host (`nixybingus`).
 - `docs/windows.md`: exporting Helix and Zellij configs for Windows.
