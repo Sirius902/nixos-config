@@ -8,14 +8,14 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "hlsdk-portable";
-  version = "0-unstable-2026-12-24";
+  version = "0-unstable-2026-12-28";
 
   src = fetchFromGitHub {
     owner = "FWGS";
     repo = "hlsdk-portable";
     fetchSubmodules = true;
-    rev = "7e48ed44f9283457b1e5521bd50338bc441aa412";
-    hash = "sha256-WPUb7qkA9bce7GuANCN0ptFTKVX9W1FVLs2kAvKomNM=";
+    rev = "1db250cfe37e5c4ade9405b236de33ce1db6d17e";
+    hash = "sha256-GFZE4YBkOGD8MY1YMo5DgErIxuasjhlUJWa1gmb2vp8=";
   };
 
   nativeBuildInputs = [
