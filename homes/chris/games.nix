@@ -70,8 +70,6 @@ in {
       pkgs.scarab
       pkgs.shadps4-qtlauncher
       (pkgs.withMangoHud pkgs.tes3mp)
-      # TODO(Sirius902) Back to stableFull once it reaches 12.0; 11.0 ships
-      # byte-identical winealsa.drv/winepulse.drv that the store optimiser merges.
       pkgs.wineWow64Packages.unstableFull
       pkgs.winetricks
       pkgs.wwrando
