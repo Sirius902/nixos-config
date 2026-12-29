@@ -66,11 +66,10 @@ Optionally copy the repo into `@home-chris/Dev/nixos` before rebooting so
 Verify mounts, 4 KiB userpages, and Borealis Vulkan:
 
 ```console
-$ findmnt / /nix /persist /tmp /var/lib /home/chris /media/steam
+$ findmnt -t btrfs,tmpfs,vfat,ext4
 $ aurora-diag status
 $ getconf PAGESIZE
 $ userpages 4k getconf PAGESIZE
-$ vulkaninfo --summary
 $ aurora-fex-vk --check
 $ aurora-core-pin --check
 ```
@@ -82,16 +81,13 @@ slot from the Mac's shared 3-slot SEP pool):
 $ fprintd-enroll -f right-index-finger chris
 ```
 
-Enroll Secure Enclave automatic LUKS2 unlock once `/var/lib/aurora-sep-keybag.bin`
-and `/var/lib/aurora-sep-refkey.bin` are populated:
-
-```console
-$ doas ls -l /var/lib/aurora-sep-keybag.bin /var/lib/aurora-sep-refkey.bin
-$ doas aurora-sep-cryptenroll /dev/disk/by-partlabel/nixybingus-cryptroot
-```
-
-Then set `aurora.sepLuks.initrd.enable = true;` in
-`hosts/nixybingus/configuration.nix`, switch, and reboot.
+`nixybingus` keeps plain LUKS2 passphrase unlock by default because passwordless
+`aurora-sep-cryptenroll` auto-unlock without enforcing Aurora Secure Boot
+(`aurora.secureBoot.securePath = true` + `aurora.sepLuks.bootChain = "require"`)
+allows tampering with unencrypted `/boot` to unlock `cryptroot`. Revisit SEP
+initrd unlock (`aurora-sep-cryptenroll` + enforcing Secure Boot, or
+`aurora-sep-fde` for password + SEP hardware rate-limiting) once upstream
+Aurora Secure Boot matures.
 
 Once `nixybingus` is confirmed healthy, reclaim the bootstrap installer's old
 `root` and `home` subvolumes:
@@ -121,9 +117,11 @@ $ doas sh -c '
 
 - Add `/media/steam` as the default Steam library so games, `compatdata`, and
   `shadercache` land in their dedicated subvolumes.
-- Select `Aurora-Proton11-9` for Windows titles. For x86 Linux Steam titles,
-  prefix launch options with `aurora-fex-vk %command%`. For older DirectX titles
-  that struggle under WineD3D OpenGL, test `WINE_D3D_CONFIG=renderer=vulkan %command%`.
+- Select `Aurora-Proton11-9` for Windows titles (`PROTON_ENABLE_WAYLAND=1` is
+  set session-wide; pass `PROTON_ENABLE_WAYLAND=0 %command%` per-game if a title
+  needs XWayland). For x86 Linux Steam titles, prefix launch options with
+  `aurora-fex-vk %command%`. For older DirectX titles that struggle under
+  WineD3D OpenGL, test `WINE_D3D_CONFIG=renderer=vulkan %command%`.
 - `DiscordCanary` (`hosts/nixybingus/discord-fex.nix`) runs natively-unpacked
   x86_64 Electron + ARM64 Moonlight under `FEXInterpreter`. Launch it from a
   terminal first to inspect stderr (try `--no-sandbox` if Chromium's sandbox

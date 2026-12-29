@@ -19,9 +19,9 @@
     diag.enable = true;
     flatpak.enable = false;
     openssh.startAtBoot = true;
-    # TODO(Sirius902) Enable `sepLuks.initrd.enable = true` after first boot
-    # populates /var/lib/aurora-sep-{keybag,refkey}.bin and
-    # `aurora-sep-cryptenroll` enrolls the LUKS2 root volume.
+    # FUTURE(Sirius902) Keep plain LUKS2 passphrase unlock until upstream
+    # Aurora Secure Boot matures enough to pair `sepLuks.initrd.enable = true`
+    # with an enforcing Stage 1 and `sepLuks.bootChain = "require"`.
     sepLuks.enable = true;
     update.flake = "/home/chris/Dev/nixos#nixybingus";
   };
@@ -50,6 +50,14 @@
   services.tailscale.enable = true;
   programs.nix-ld.enable = true;
   programs.gamemode.enable = true;
+
+  # TODO(Sirius902) Drop once upstream aurora-m5-platform-config stops setting
+  # HandleLidSwitchDocked=suspend
+  # (https://github.com/aurora-silicon/fedora-aurora/issues/1270).
+  environment.etc."systemd/logind.conf.d/99-clamshell.conf".text = ''
+    [Login]
+    HandleLidSwitchDocked=ignore
+  '';
 
   services.displayManager.noctalia-greeter.passwordlessSyncUsers = ["chris"];
 
@@ -92,6 +100,8 @@
 
   home-manager.users.chris = {
     imports = [../../homes/chris];
+
+    home.sessionVariables.PROTON_ENABLE_WAYLAND = "1";
 
     chris.desktop = {
       enable = true;
