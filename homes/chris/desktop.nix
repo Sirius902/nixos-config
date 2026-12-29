@@ -17,12 +17,6 @@ in {
   options.chris.desktop = {
     enable = lib.mkEnableOption "Chris's desktop configuration";
 
-    minimal = lib.mkOption {
-      type = lib.types.bool;
-      default = osConfig.my.desktop.minimal or false;
-      description = "Omit heavy desktop applications.";
-    };
-
     niriOutputs = lib.mkOption {
       type = lib.types.lines;
       default = "";
@@ -66,7 +60,7 @@ in {
       '';
     };
 
-    programs.mpv = lib.mkIf (!cfg.minimal) {
+    programs.mpv = {
       enable = true;
       scripts = [pkgs.mpvScripts.mpris];
       defaultProfiles = ["high-quality"];
@@ -83,34 +77,32 @@ in {
       };
     };
 
-    programs.obs-studio = lib.mkIf (!cfg.minimal) {
+    programs.obs-studio = {
       enable = true;
       plugins = [
         pkgs.obs-studio-plugins.obs-pipewire-audio-capture
       ];
     };
 
-    home.packages = lib.optionals (!cfg.minimal) (
-      lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) [
-        (pkgs.discord-canary.override {withMoonlight = true;})
-        pkgs.ffmpeg
-        (pkgs.ghidra.withExtensions (exts: [
-          exts.gamecube-loader
-          exts.xex-loader-wv
-        ]))
-        pkgs.gimp
-        pkgs.imagemagick
-        pkgs.imhex
-        pkgs.inkscape
-        pkgs.intellij-idea
-        pkgs.keymapp
-        pkgs.krita
-        pkgs.popsicle
-        pkgs.qdirstat
-        pkgs.spotify
-        pkgs.sticky-notes
-        pkgs.transmission_4-gtk
-      ]
-    );
+    home.packages = lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) [
+      (pkgs.discord-canary.override {withMoonlight = true;})
+      pkgs.ffmpeg
+      (pkgs.ghidra.withExtensions (exts: [
+        exts.gamecube-loader
+        exts.xex-loader-wv
+      ]))
+      pkgs.gimp
+      pkgs.imagemagick
+      pkgs.imhex
+      pkgs.inkscape
+      pkgs.intellij-idea
+      pkgs.keymapp
+      pkgs.krita
+      pkgs.popsicle
+      pkgs.qdirstat
+      pkgs.spotify
+      pkgs.sticky-notes
+      pkgs.transmission_4-gtk
+    ];
   };
 }

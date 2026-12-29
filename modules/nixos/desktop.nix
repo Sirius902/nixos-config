@@ -9,10 +9,7 @@
 in {
   imports = [./mic-processing.nix];
 
-  options.my.desktop = {
-    enable = lib.mkEnableOption "desktop environment";
-    minimal = lib.mkEnableOption "minimal desktop without heavy apps and optional subsystems";
-  };
+  options.my.desktop.enable = lib.mkEnableOption "desktop environment";
 
   config = lib.mkIf cfg.enable {
     programs.niri = {
@@ -85,7 +82,7 @@ in {
 
     qt.enable = true;
 
-    services.printing.enable = lib.mkIf (!cfg.minimal) true;
+    services.printing.enable = true;
 
     security.rtkit.enable = true;
     services.pipewire = {
@@ -109,7 +106,7 @@ in {
       QT_QPA_SYSTEM_ICON_THEME = "Pop";
     };
 
-    programs.appimage = lib.mkIf (!cfg.minimal) {
+    programs.appimage = {
       enable = true;
       binfmt = true;
     };
@@ -154,23 +151,20 @@ in {
     };
 
     # Currently for GParted, which relaunches itself through pkexec.
-    security.polkit.enablePkexecWrapper = lib.mkIf (!cfg.minimal) true;
+    security.polkit.enablePkexecWrapper = true;
 
-    environment.systemPackages =
-      [
-        pkgs.loupe
-        pkgs.mission-center
-        pkgs.wl-clipboard
-        pkgs.xclip
-        pkgs.xwayland-satellite
-      ]
-      ++ lib.optionals (!cfg.minimal) [
-        pkgs.chromium
-        pkgs.gparted
-        pkgs.hunspell
-        pkgs.hunspellDicts.en_US
-        pkgs.libreoffice
-        pkgs.papers
-      ];
+    environment.systemPackages = [
+      pkgs.chromium
+      pkgs.gparted
+      pkgs.hunspell
+      pkgs.hunspellDicts.en_US
+      pkgs.libreoffice
+      pkgs.loupe
+      pkgs.mission-center
+      pkgs.papers
+      pkgs.wl-clipboard
+      pkgs.xclip
+      pkgs.xwayland-satellite
+    ];
   };
 }
