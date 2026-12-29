@@ -223,11 +223,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798135318,
-        "narHash": "sha256-UxNMEvA28t9mdtGMgOJoxctwVZPKPkhA1By0PjlKneU=",
+        "lastModified": 1798468121,
+        "narHash": "sha256-Nsx7IvWJXf6PM5jZJcrLVlB7VTic/8SubYC8lnJ22jQ=",
         "owner": "ssoudan",
         "repo": "ssnpkgs",
-        "rev": "68f98cb72ff0f1b4a69dddb919034ea7f95b9c72",
+        "rev": "2e273fcc5c9b85d8ebd29f6090c116c3950936e8",
         "type": "github"
       },
       "original": {
