@@ -117,6 +117,29 @@ in {
 
   boot.loader.efi.efiSysMountPoint = "/boot/efi";
 
+  # TODO(Sirius902) Drop once upstream aurora-stage2 handles a tmpfs `/` in
+  # bootchain.py's NVMe sanity check.
+  nixpkgs.overlays = lib.mkAfter [
+    (final: prev: {
+      aurora-stage2 = prev.aurora-stage2.overrideAttrs (old: {
+        patches = (old.patches or []) ++ [../../patches/aurora-stage2/tmpfs-root-sanity-fallback.patch];
+        postPatch =
+          (old.postPatch or "")
+          + ''
+            ${final.python3.interpreter} - <<'EOF'
+            from pathlib import Path
+            src = Path("bootchain.py").read_text()
+            needle = (
+                "        source = subprocess.check_output(['findmnt', '-nro', 'SOURCE', '--target', '/'], text=True).strip()\n"
+                "        devices = subprocess.check_output(['lsblk', '-snro', 'KNAME', source.split('[')[0]], text=True).split()"
+            )
+            assert needle in src, "upstream bootchain.py changed sanity(); drop tmpfs-root-sanity-fallback.patch if fixed"
+            EOF
+          '';
+      });
+    })
+  ];
+
   # GRUB probing other disks or NVMe namespaces can wedge U-Boot; pin its EFI
   # core image to this install's /boot and ESP UUIDs on the startup disk only.
   boot.loader.grub.extraInstallCommands = let

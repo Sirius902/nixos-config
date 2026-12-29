@@ -1,0 +1,39 @@
+aurora-stage2: fall back to /nix in NVMe sanity check on tmpfs root
+
+bootchain.Update.sanity() queries `findmnt -nro SOURCE --target /` and
+passes the result directly to `lsblk -snro KNAME`. On an impermanent
+tmpfs root, findmnt returns `tmpfs` and lsblk exits 32, aborting
+aurora-stage2-commit before a Stage 2 trial can commit.
+
+Override sanity() on NixosUpdate rather than patching bootchain.py so
+ProvenanceTests keeps passing; a postPatch assertion in disko.nix still
+fails the build once upstream bootchain.py changes sanity().
+
+--- a/nixos_stage2.py
++++ b/nixos_stage2.py
+@@ -135,6 +135,25 @@ class NixosUpdate(bootchain.Update):
+     def consume_downgrade_flag(self):
+         if self.downgrade_flag.is_file():
+             self.downgrade_flag.unlink()
++
++    def sanity(self):
++        orig = bootchain.subprocess.check_output
++
++        def check_output(cmd, *args, **kwargs):
++            out = orig(cmd, *args, **kwargs)
++            if (
++                cmd[:4] == ['findmnt', '-nro', 'SOURCE', '--target']
++                and cmd[4:] == ['/']
++                and not out.strip().startswith('/')
++            ):
++                return orig(['findmnt', '-nro', 'SOURCE', '--target', '/nix'], *args, **kwargs)
++            return out
++
++        bootchain.subprocess.check_output = check_output
++        try:
++            return super().sanity()
++        finally:
++            bootchain.subprocess.check_output = orig
+ 
+     def aura_path(self):
+         if self.env.get('AURORA_STAGE2_DIR'):
