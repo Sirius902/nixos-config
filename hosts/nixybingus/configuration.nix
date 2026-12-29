@@ -21,12 +21,15 @@
 
     home.sessionVariables.PROTON_ENABLE_WAYLAND = "1";
 
-    chris.desktop.niriOutputs = ''
-      output "eDP-1" {
-          scale 2
-          variable-refresh-rate on-demand=true
-      }
-    '';
+    chris = {
+      desktop.niriOutputs = ''
+        output "eDP-1" {
+            scale 2
+            variable-refresh-rate on-demand=true
+        }
+      '';
+      games.fpsLimit = 116;
+    };
   };
 
   system.stateVersion = "26.11";
