@@ -50,6 +50,25 @@
     serviceConfig.RemainAfterExit = true;
   };
 
+  # Compositors launched via greetd lack camera-notch safe-area insets (unlike
+  # GNOME's aurora-topbar); keep the display below the notch unless overridden
+  # via `aurora-control notch on`.
+  systemd.services.greetd = lib.mkIf config.services.greetd.enable {
+    serviceConfig.ExecStartPre = lib.mkAfter [
+      "-+${pkgs.writeShellScript "aurora-greetd-notch" ''
+        if [ "$(${pkgs.coreutils}/bin/cat /var/lib/aurora/control/notch 2>/dev/null)" = shown ]; then
+          exit 0
+        fi
+        for f in /sys/class/drm/card*-eDP-*/notch; do
+          [ -r "$f" ] || continue
+          if [ "$(${pkgs.coreutils}/bin/cat "$f" 2>/dev/null)" = shown ]; then
+            echo hidden > "$f"
+          fi
+        done
+      ''}"
+    ];
+  };
+
   # Mirror aurora.sep's sudo/polkit Touch ID and password re-arm stack on doas.
   security.pam.services.doas = lib.mkIf config.security.doas.enable (
     let
