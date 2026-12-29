@@ -4,20 +4,9 @@ Running, adding, migrating, and debugging `hee-ho`'s microVM game servers
 (`hosts/hee-ho/vms/<name>.nix`, managed by `modules/nixos/microvms`). Preflight
 errors point here.
 
-## Architecture and isolation
-
-- Guests have no access to host files, LAN, Tailscale, the host itself, other
-  VMs, or this network's public IP.
-- Host helper units are systemd-confined to their own packages, sockets, and
-  that VM's data directory.
-- Each VM's data is a ZFS dataset owned by `chris` on disk (matching
-  `my.microvms.owner`) and mapped into the guest's UID/GID view so permissions
-  need no manual fixes. Do not run `git` inside a server directory: files
-  written by the VM are owned by `chris` on disk, so `git` would trust them.
-
 ## Day-to-day commands
 
-No `doas` needed (`vm` uses polkit and `vm-admin`):
+No `doas` needed:
 
 ```console
 $ vm list                  # all VMs, states, ports, pending updates
@@ -49,28 +38,36 @@ $ vm shell <name>          # root shell inside guest
 2. Deploy safely (running VMs stay up; re-login after the first deploy so
    `vm-admin` group membership takes effect):
    ```console
-   $ nh os test -H hee-ho .#   # verify SSH and Tailscale
+   # From another host:
+   $ just deploy hee-ho test
+   $ just deploy hee-ho
+   # Or locally on hee-ho:
+   $ nh os test -H hee-ho .#
    $ just switch
    ```
-3. Create the ZFS dataset and chown it to `chris` (`vm start <name>` also
-   prints the exact commands if missing):
+3. Create the ZFS dataset and chown it to `my.microvms.owner` (`vm start <name>`
+   also prints the exact commands if missing):
    ```console
    # Minecraft:
    $ doas zfs create -o mountpoint=/media/data/mc/servers/<name> -o setuid=off \
        -o devices=off -o exec=off -o refquota=250G data/mc/<name>
-   # Non-Minecraft (create parent `data/srv` once with:
+   # Non-Minecraft (`data/srv` is defined in hosts/hee-ho/disko.nix; on an
+   # existing pool without it, create once with:
    #   doas zfs create -o canmount=off -o mountpoint=/media/data/srv \
    #     -o setuid=off -o devices=off -o exec=off data/srv):
    $ doas zfs create -o refquota=250G data/srv/<name>
-   $ doas chown chris: <path>
+   $ doas chown "$USER": <path>
    ```
-4. Populate data as `chris`. For a Modrinth Minecraft pack:
+4. Populate data as your user (datasets are idmapped into each guest, so no
+   UID/GID adjustments are needed; avoid running `git` inside server
+   directories). For a Modrinth Minecraft pack:
    ```console
-   $ mrpack-install <slug> <version> --server-dir /media/data/mc/servers/<name>
+   $ nix run nixpkgs#mrpack-install -- <slug> <version> --server-dir /media/data/mc/servers/<name>
    ```
    Minecraft servers also need `eula.txt` (`eula=true`), `server.properties`
    with matching `server-port` and `sync-chunk-writes=false`, and a foreground
-   `start.sh` (size VM `memory` to JVM heap + ~2 GiB):
+   `start.sh` (size VM `memory` to JVM heap + ~2-5 GiB depending on modpack
+   overhead):
    ```sh
    #!/bin/sh
    cd "$(dirname "$0")"
@@ -82,10 +79,10 @@ $ vm shell <name>          # root shell inside guest
 
 - **Plain directory:** `vm start` prints the move-aside, create dataset,
   `rsync -aHAX`, and `chown` steps; delete `.old` after verifying startup.
-- **Existing ZFS dataset (stop VM first; `-hR` avoids following VM symlinks):**
+- **Existing ZFS dataset (stop VM first; `-hR` avoids following symlinks):**
   ```console
   $ doas zfs set mountpoint=<path> setuid=off devices=off exec=off <dataset>
-  $ doas chown -hR chris: <path>
+  $ doas chown -hR "$USER": <path>
   ```
 
 ## Secrets
@@ -112,7 +109,7 @@ Updating a Modrinth modpack:
 ```console
 $ vm stop <name>
 $ doas zfs snapshot data/mc/<name>@before-update
-$ mrpack-install update --server-dir /media/data/mc/servers/<name>
+$ nix run nixpkgs#mrpack-install -- update --server-dir /media/data/mc/servers/<name>
 $ vm start <name>
 ```
 
@@ -125,16 +122,8 @@ import, deploy, then optionally delete data with `doas zfs destroy -r <dataset>`
 
 - **Preflight failure (`vm start` prints commands):** run the printed commands.
 - **Server crash / missing `start.sh` / EULA:** inspect `vm logs <name>`.
-- **Host units:** `vm-<name>`, `vm-<name>-preflight`, `-share`, `-fs-data`,
-  `-fs-secrets`, `-net`, and `-vsock@` (all shown by `vm logs <name>`).
+- **Host units:** `vm-<name>*` (all shown by `vm logs <name>`).
 - **Confinement failures in `vm logs <name>`:**
   - `status=226/NAMESPACE`: missing bind source path.
   - `command not found`: add package to `confinement.packages` in
     `modules/nixos/microvms/host.nix`.
-  - If a confined unit still fails, relax in this order:
-    1. Set `serviceConfig.PrivateUsers = false` (keeps confinement).
-    2. For `vm-<name>` on `/dev/kvm`: set `PrivateDevices = false` and drop
-       `"/dev/kvm"` from `BindPaths` (`DeviceAllow` still restricts it).
-    3. For `-net`: add `--chroot-fallback` to `passt` arguments.
-    4. Last resort for `-net` only: drop confinement and exempt it in the
-       assertion with a reason (`passt` self-confines before guest access).

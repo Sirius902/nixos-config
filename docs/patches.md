@@ -44,26 +44,28 @@ Rules for fetched (`fetchpatch`) and vendored patches. `checks.patch-urls` in
    survive fork deletion or renames. Put the fork or PR link in the comment.
 
 7. **Set `name` in kebab-case ending in `.patch`** (even for `.diff` URLs) to
-   match vendored patches under `patches/`. `name` only affects the store path.
+   match vendored `.patch` files. `name` only affects the store path.
 
 8. **Comment non-obvious entries above the fetcher:**
    `# <Imperative one-liner> <upstream PR/issue URL>`, or
-   `# TODO(Sirius902) <why>` when no upstream PR exists yet. Self-explanatory
+   `# TODO(<name>) <why>` when no upstream PR exists yet. Self-explanatory
    permanent personal tweaks need no comment.
 
-9. **Vendor into `patches/<pkg>/<name>.patch`** when a patch includes renames,
-   mode changes, or binary hunks (silently dropped by `fetchpatch`), is
-   hand-edited, or lacks an immutable forge URL.
+9. **Vendor patches** when a patch includes renames, mode changes, or binary
+   hunks (silently dropped by `fetchpatch`), is hand-edited, or lacks an
+   immutable forge URL. Place repo-package patches beside `package.nix` under
+   `pkgs/<pkg>/`, and nixpkgs-override patches (for `overlays/` and `modules/`)
+   under `patches/<pkg>/<name>.patch`.
 
-10. **Drop patches once they land in `nixos-unstable`** in a
-    `<scope>: drop nixpkgs patch` commit.
+10. **Drop patches once they land upstream or in `nixos-unstable`** in a
+    `<scope>: drop <what> patch` commit (e.g., `nixpkgs: drop <pkg> patch`).
 
 ## The nixpkgs patch set
 
 `patches/nixpkgs/default.nix` declares patches applied directly to `nixpkgs`
 (so module, `lib`, and flake patches take effect at eval time).
 `patches/nixpkgs/update.py` replays them onto `nixos-unstable`, pushes the
-result to `Sirius902/nixpkgs`'s `nixos-config` branch (which `flake.nix` locks),
+result to the configured fork branch (which `flake.nix` locks),
 and records resolved revisions in `patches/nixpkgs/pins.json`. Empty patch sets
 are valid (rule 10).
 
@@ -73,8 +75,9 @@ hand-edited patches go in `file` entries.
 
 ### Entry kinds
 
-Each entry takes an optional `from = "<owner>/<repo>"` (default: channel repo)
-and replays in list order (non-merge commits in reverse topological order):
+Each non-`file` entry takes an optional `from = "<owner>/<repo>"` (default:
+channel repo); entries replay in list order (ranges and tracked spans replay
+non-merge commits in reverse topological order):
 
 | Entry                                            | Replayed as                                   |
 | ------------------------------------------------ | --------------------------------------------- |

@@ -13,6 +13,8 @@ package-private files namespaced:
   are fine).
 - `lib/`: only shared libraries other packages link against. Put app-private
   modules, mod `.so` trees, and bundled runtimes in `lib/${pname}/`.
+- `libexec/${pname}/`: internal executables launched via a wrapper or symlink
+  in `bin/` (e.g., `kytyps5-qtlauncher`, `kytyps5_chenxiao`).
 - `share/${pname}/`: app-private data and self-contained app dirs. Standard
   mergeable freedesktop trees keep their usual paths (`share/applications`,
   `share/icons/hicolor`, `share/man`, `share/licenses/${pname}`,
@@ -26,6 +28,7 @@ package-private files namespaced:
 | File type                                                  | Location                                      |
 | ---------------------------------------------------------- | --------------------------------------------- |
 | User executable                                            | `bin/` (symlink into app dir is fine)         |
+| Internal executable (wrapped or symlinked from `bin/`)     | `libexec/${pname}/`                           |
 | Self-contained app dir (binary + adjacent assets)          | `share/${pname}/`, binary symlinked to `bin/` |
 | Arch-dependent private modules (dlopen `.so`, mod libs)    | `lib/${pname}/`                               |
 | Arch-independent private data                              | `share/${pname}/`                             |
@@ -82,6 +85,7 @@ colliding under `lib/` (as upstream `shipwright` does).
 $ find $(nix build --no-link --print-out-paths .#foo) -mindepth 1 -maxdepth 2
 ```
 
-`bin/` should hold only executables; `lib/` and `share/` top levels should hold
-only namespaced dirs and standard trees (plus `Applications/` on Darwin). Do
-not use `meta.priority` to hide layout collisions.
+`bin/` should hold only executables; `lib/`, `libexec/`, and `share/` top
+levels should hold only namespaced dirs and standard trees (plus
+`Applications/` on Darwin). Do not use `meta.priority` to hide layout
+collisions.

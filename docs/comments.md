@@ -32,9 +32,9 @@ code cannot, and keep it true for as long as the code around it survives.
 | Why a `fetchpatch` entry exists | One-liner above it, per `docs/patches.md` rule 8   |
 
 A vendored `patches = [./foo.patch]` entry takes a comment only when the patch
-file is a bare `diff --git` with no commit message. `fetchpatch` entries in
-`overlays/` and entries in `patches/nixpkgs/default.nix` take one by default
-(except self-explanatory permanent personal tweaks per `docs/patches.md` rule 8).
+file is a bare diff with no commit message. `fetchpatch` entries and entries in
+`patches/nixpkgs/default.nix` take one by default (except self-explanatory
+permanent personal tweaks per `docs/patches.md` rule 8).
 
 ## Shape to avoid
 

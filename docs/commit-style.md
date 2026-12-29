@@ -12,7 +12,7 @@ with no trailing period.
 - Scope matches the area touched:
   - A package attr exposed by `pkgs/all-packages.nix` or `overlays/`
     (`shipwright_stable:`, `shadps4:`, `_2ship2harkinian:`). Use the exposed
-    attr name, not `meta.pname`.
+    attr name, not `pname`.
   - A package-family name (`dusklight:`, `kytyps5:`, `hlsdk-portable:`) when
     changing 3+ variants under a shared `pkgs/<family>/` directory whose attrs
     share that prefix.

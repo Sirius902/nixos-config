@@ -18,7 +18,8 @@ not install packages there manually.
 $ just deploy-deck
 ```
 
-Override the target host with `DECK_HOST`. `--substitute-on-destination` pulls
+Override the target host with `DECK_HOST` (default: `steamdeck`; hostname only,
+since `deploy-deck` prepends `deck@`). `--substitute-on-destination` pulls
 unpatched paths (notably Mesa) from `cache.nixos.org` instead of copying them
 over Wi-Fi.
 
@@ -32,7 +33,7 @@ by running `$gen/activate`, which carries its own `nix`):
 $ gen=$(just build-deck)
 $ nix copy --no-check-sigs --substitute-on-destination \
     --to "ssh://deck@steamdeck?remote-program=~/.nix-profile/bin/nix-store" "$gen"
-$ ssh deck@steamdeck 'nix profile remove --all'
+$ ssh deck@steamdeck '~/.nix-profile/bin/nix profile remove --all'
 $ ssh deck@steamdeck "HOME_MANAGER_BACKUP_EXT=hm-bak exec '$gen/activate'"
 ```
 
@@ -50,8 +51,9 @@ $ ~/.local/state/nix/profiles/home-manager-<n>-link/activate
 ## Adding games and Steam shortcuts
 
 - Add Deck games to `modules/home/games/base.nix` (or a per-game module if mod
-  symlinks are needed) and run `just deploy-deck`. Workstation-only games belong
-  in `modules/home/games/full.nix`.
+  symlinks are needed; Deck-only packages go in `homes/deck/default.nix`) and
+  run `just deploy-deck`. Workstation-only games belong in
+  `modules/home/games/full.nix` or `homes/chris/games.nix`.
 - Shortcut fields:
   - **Target:** `/home/deck/.nix-profile/bin/<exe>`
   - **Start In:** `/home/deck/.nix-profile/bin/`
