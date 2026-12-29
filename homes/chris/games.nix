@@ -74,11 +74,13 @@ in {
         (pkgs.retroarch.withCores (cores: [
           cores.mupen64plus
         ]))
-        pkgs.scarab
         pkgs.wwrando
         pkgs.wwrando-ap
       ]
       ++ lib.optionals hostPlatform.isx86_64 x86OnlyPackages
+      # TODO(Sirius902) Re-enable on aarch64 once nixpkgs' source-built
+      # dotnetCorePackages.sdk_10_0 (dotnet-stage0-vmr) builds on aarch64-linux.
+      ++ lib.optionals hostPlatform.isx86_64 [pkgs.scarab]
       # Bottles, Heroic, and nixpkgs Wine expect x86 Wine/UMU runners or lack
       # ARM64 FEX PE DLLs; Aurora runs Windows titles through Steam + Aurora-Proton.
       ++ lib.optionals hostPlatform.isx86_64 [
