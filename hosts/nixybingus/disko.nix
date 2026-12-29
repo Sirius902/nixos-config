@@ -145,8 +145,8 @@ in {
   boot.loader.grub.extraInstallCommands = let
     grubEfi = pkgs.grub2_efi;
   in ''
-    boot_uuid=$(${pkgs.util-linux}/bin/findmnt -nro UUID --mountpoint /boot | tail -n 1)
-    efi_uuid=$(${pkgs.util-linux}/bin/findmnt -nro UUID --mountpoint /boot/efi | tail -n 1)
+    boot_uuid=$(${pkgs.util-linux}/bin/findmnt -nro UUID --mountpoint /boot | ${pkgs.coreutils}/bin/tail -n 1)
+    efi_uuid=$(${pkgs.util-linux}/bin/findmnt -nro UUID --mountpoint /boot/efi | ${pkgs.coreutils}/bin/tail -n 1)
     [ -n "$boot_uuid" ] && [ -n "$efi_uuid" ] || exit 1
     ${pkgs.python3.interpreter} ${pkgs.aurora-firstboot}/lib/aurora/aurora-harden-grub / --flavor arch \
       --boot-uuid "$boot_uuid" --efi-uuid "$efi_uuid" \
