@@ -2,6 +2,7 @@
   imports = [
     ./disko.nix
     ./hardware-configuration.nix
+    ../../modules/nixos/pc.nix
     ../../modules/nixos/profiles/standard.nix
     ../../modules/nixos/microvms
     ../../modules/nixos/services/savesync-server

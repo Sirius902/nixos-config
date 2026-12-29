@@ -1,0 +1,98 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: {
+  aurora = {
+    desktop = lib.mkDefault "minimal";
+    diag.enable = lib.mkDefault true;
+    flatpak.enable = lib.mkDefault false;
+    openssh.startAtBoot = lib.mkDefault true;
+    # FUTURE(Sirius902) Keep plain LUKS2 passphrase unlock until upstream
+    # Aurora Secure Boot matures enough to pair `sepLuks.initrd.enable = true`
+    # with an enforcing Stage 1 and `sepLuks.bootChain = "require"`.
+    sepLuks.enable = lib.mkDefault true;
+  };
+
+  # Override Aurora's boot-splash.nix mkDefault values while staying host-overridable.
+  boot.loader = {
+    grub.configurationLimit = lib.mkDefault 25;
+    grub.timeoutStyle = lib.mkOverride 900 "menu";
+    timeout = lib.mkOverride 900 3;
+  };
+
+  # Override Aurora's gamemode.nix mkDefault (false when aurora.desktop == "minimal").
+  programs.gamemode.enable = lib.mkIf (config.my.gaming.enable or false) (lib.mkOverride 900 true);
+
+  # protontricks expects x86_64 Proton and SteamLinuxRuntime_sniper paths.
+  programs.steam.protontricks.enable = lib.mkIf config.programs.steam.enable (lib.mkOverride 900 false);
+
+  # TODO(Sirius902) Drop once upstream aurora-m5-platform-config stops setting
+  # HandleLidSwitchDocked=suspend
+  # (https://github.com/aurora-silicon/fedora-aurora/issues/1270).
+  environment.etc."systemd/logind.conf.d/99-clamshell.conf".text = ''
+    [Login]
+    HandleLidSwitchDocked=ignore
+  '';
+
+  # Mirror aurora.sep's sudo/polkit Touch ID and password re-arm stack on doas.
+  security.pam.services.doas = lib.mkIf config.security.doas.enable (
+    let
+      unix = config.security.pam.services.doas.rules.auth.unix;
+    in {
+      fprintAuth = true;
+      rules.auth = {
+        unix.control = lib.mkForce "[success=ok new_authtok_reqd=ok default=2]";
+        aurora-touchid-rearm = {
+          inherit (unix) enable;
+          order = unix.order + 1;
+          control = "optional";
+          modulePath = "${pkgs.aurora-touchid-rearm}/lib/security/pam_aurora_touchid.so";
+        };
+        aurora-touchid-rearm-done = {
+          inherit (unix) enable;
+          order = unix.order + 2;
+          control = "sufficient";
+          modulePath = "${pkgs.pam}/lib/security/pam_permit.so";
+        };
+      };
+    }
+  );
+
+  # Run steam-run / steam-run-free under 4 KiB userpages without rebuilding
+  # Aurora's cached steam derivation; mkAfter ensures this runs after Aurora's overlay.
+  nixpkgs.overlays = lib.mkAfter [
+    (final: prev: let
+      wrapSteamRun = pkg:
+        final.symlinkJoin {
+          name = "${pkg.name}-user4k";
+          paths = [pkg];
+          postBuild = ''
+            rm "$out/bin/steam-run"
+            ln -s ${final.writeShellScript "steam-run-user4k" ''
+              exec ${lib.getExe final.aurora-userpages} 4k ${pkg}/bin/steam-run "$@"
+            ''} "$out/bin/steam-run"
+          '';
+          inherit (pkg) meta passthru;
+        };
+
+      wrapSteam = steam:
+        lib.extendDerivation true {
+          run = wrapSteamRun steam.run;
+          run-free = wrapSteamRun steam.run-free;
+          override = args: wrapSteam (steam.override args);
+        }
+        steam;
+    in {
+      steam = wrapSteam prev.steam;
+    })
+  ];
+
+  environment.systemPackages = [pkgs.fex];
+
+  users.users.chris.extraGroups = [
+    "accel"
+    "sep-key"
+  ];
+}

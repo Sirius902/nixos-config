@@ -2,7 +2,7 @@
   imports = [
     ./disko.nix
     ./hardware-configuration.nix
-    ../../modules/nixos/profiles/workstation.nix
+    ../../modules/nixos/profiles/desktop-pc.nix
   ];
 
   networking.hostId = "1a14084a";

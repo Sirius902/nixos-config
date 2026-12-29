@@ -10,19 +10,11 @@
     ../gaming.nix
     ../librepods.nix
     ../virtualization.nix
-    ../gpu.nix
-    ../vfio.nix
   ];
 
   my.desktop.enable = true;
   my.gaming.enable = true;
-  my.virtualization.enable = true;
-
-  my.gpu = lib.mkDefault "amd";
   my.librepods.enable = lib.mkDefault true;
-  my.secureBoot.enable = lib.mkDefault true;
-
-  boot.binfmt.emulatedSystems = lib.mkDefault ["aarch64-linux"];
 
   services.displayManager.noctalia-greeter.passwordlessSyncUsers = lib.mkDefault ["chris"];
   services.tailscale.enable = lib.mkDefault true;
@@ -52,10 +44,8 @@
     })
   ];
 
-  programs.coolercontrol.enable = true;
-
   users.users.chris.extraGroups =
-    ["libvirtd"]
+    lib.optional config.my.virtualization.enable "libvirtd"
     ++ lib.optional config.my.librepods.enable "librepods";
 
   environment.systemPackages =

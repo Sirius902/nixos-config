@@ -3,7 +3,7 @@
     ./disko.nix
     ./hardware-configuration.nix
     ./pipewire-crackle-fix.nix
-    ../../modules/nixos/profiles/workstation.nix
+    ../../modules/nixos/profiles/desktop-pc.nix
   ];
 
   networking.hostId = "49e32584";
