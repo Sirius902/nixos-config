@@ -17,6 +17,7 @@ in {
     pkgs.croc
     pkgs.disko
     pkgs.ghostty.terminfo
+    pkgs.glow
     pkgs.helix
     pkgs.htop
     pkgs.just

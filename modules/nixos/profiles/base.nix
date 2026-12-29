@@ -101,6 +101,7 @@
     pkgs.file
     pkgs.fzf
     pkgs.ghostty.terminfo
+    pkgs.glow
     pkgs.htop
     pkgs.jq
     pkgs.just

@@ -18,6 +18,7 @@
   home.packages = [
     pkgs.croc
     pkgs.fzf
+    pkgs.glow
     pkgs.jq
     pkgs.just
     pkgs.pure-prompt

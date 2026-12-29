@@ -19,6 +19,7 @@
 
   home.packages = [
     pkgs.croc
+    pkgs.glow
     pkgs.nh
     pkgs.nix
     pkgs.noto-fonts
