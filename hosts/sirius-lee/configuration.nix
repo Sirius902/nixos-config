@@ -33,7 +33,10 @@
   };
 
   home-manager.users.chris = {
-    imports = [../../homes/chris/workstation.nix];
+    imports = [
+      ../../homes/chris/workstation.nix
+      ../../modules/home/games/x86.nix
+    ];
 
     home.sessionVariables.SOPS_AGE_KEY_CMD = "doas /run/current-system/sw/bin/systemd-creds decrypt --name=sops-admin-key /persist/config/sops/admin.cred -";
 

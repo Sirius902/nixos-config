@@ -6,7 +6,12 @@
   ...
 }: let
   cfg = config.chris.desktop;
-  inherit (pkgs.stdenv.hostPlatform) isLinux;
+  inherit (pkgs.stdenv) hostPlatform;
+  x86OnlyPackages = [
+    (pkgs.discord-canary.override {withMoonlight = true;})
+    pkgs.keymapp
+    pkgs.spotify
+  ];
 in {
   imports = [
     ./ghostty.nix
@@ -24,7 +29,7 @@ in {
     };
   };
 
-  config = lib.mkIf (cfg.enable && isLinux) {
+  config = lib.mkIf (cfg.enable && hostPlatform.isLinux) {
     xdg = {
       userDirs = {
         enable = true;
@@ -84,25 +89,32 @@ in {
       ];
     };
 
-    home.packages = lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) [
-      (pkgs.discord-canary.override {withMoonlight = true;})
-      pkgs.ffmpeg
-      (pkgs.ghidra.withExtensions (exts: [
-        exts.gamecube-loader
-        exts.xex-loader-wv
-      ]))
-      pkgs.gimp
-      pkgs.imagemagick
-      pkgs.imhex
-      pkgs.inkscape
-      pkgs.intellij-idea
-      pkgs.keymapp
-      pkgs.krita
-      pkgs.popsicle
-      pkgs.qdirstat
-      pkgs.spotify
-      pkgs.sticky-notes
-      pkgs.transmission_4-gtk
-    ];
+    home.packages =
+      [
+        pkgs.ffmpeg
+        (pkgs.ghidra.withExtensions (exts: [
+          exts.gamecube-loader
+          exts.xex-loader-wv
+        ]))
+        pkgs.gimp
+        pkgs.imagemagick
+        pkgs.imhex
+        pkgs.inkscape
+        pkgs.intellij-idea
+        pkgs.krita
+        pkgs.popsicle
+        pkgs.qdirstat
+        pkgs.sticky-notes
+        pkgs.transmission_4-gtk
+      ]
+      ++ lib.optionals hostPlatform.isx86_64 x86OnlyPackages;
+
+    assertions = lib.optionals (!hostPlatform.isx86_64) (
+      map (pkg: {
+        assertion = !(lib.meta.availableOn hostPlatform pkg);
+        message = "${pkg.pname or pkg.name} is now available on ${hostPlatform.system}; move it out of x86OnlyPackages in homes/chris/desktop.nix.";
+      })
+      x86OnlyPackages
+    );
   };
 }

@@ -4,7 +4,8 @@
   ...
 }: {
   imports = [
-    ../../modules/home/games
+    ../../modules/home/games/base.nix
+    ../../modules/home/games/x86.nix
     ../../modules/home/helix.nix
     ../../modules/home/savesync
     ../../modules/home/savesync/games.nix

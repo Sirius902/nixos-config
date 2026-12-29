@@ -25,7 +25,10 @@
   };
 
   home-manager.users.chris = {
-    imports = [../../homes/chris/workstation.nix];
+    imports = [
+      ../../homes/chris/workstation.nix
+      ../../modules/home/games/x86.nix
+    ];
 
     chris.desktop.niriOutputs = ''
       output "DP-1" {

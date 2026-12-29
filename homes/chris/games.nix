@@ -6,9 +6,17 @@
   ...
 }: let
   cfg = config.chris.games;
+  inherit (pkgs.stdenv) hostPlatform;
+  x86OnlyPackages = [
+    pkgs.kytyps5-qtlauncher_chenxiao
+    pkgs.shadps4-qtlauncher
+    (pkgs.withMangoHud pkgs.tes3mp)
+    pkgs.xenia-canary
+    pkgs.xivlauncher
+  ];
 in {
   imports = [
-    ../../modules/home/games
+    ../../modules/home/games/base.nix
     ../../modules/home/savesync
     ../../modules/home/savesync/games.nix
   ];
@@ -50,41 +58,53 @@ in {
       WAYLANDDRV_FOCUS_LOSS = "0";
     };
 
-    my.games.packages = lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) [
-      (pkgs.bottles.override {
-        removeWarningPopup = true;
-      })
-      pkgs.dolphin-emu
-      pkgs.heroic
-      pkgs.kh-melon-mix
-      pkgs.kytyps5-qtlauncher_chenxiao
-      pkgs.mcpelauncher-ui-qt
-      pkgs.melonds
-      (pkgs.withMangoHud pkgs.openmw)
-      (pkgs.prismlauncher.override {
-        jdks = [
-          pkgs.temurin-bin-8
-          (osConfig.my.jdk or pkgs.graalvmPackages.graalvm-oracle)
-        ];
-      })
-      (pkgs.retroarch.withCores (cores: [
-        cores.mupen64plus
-      ]))
-      pkgs.scarab
-      pkgs.shadps4-qtlauncher
-      (pkgs.withMangoHud pkgs.tes3mp)
-      pkgs.wwrando
-      pkgs.wwrando-ap
-      pkgs.xenia-canary
-      pkgs.xivlauncher
-    ];
+    my.games.packages =
+      [
+        pkgs.dolphin-emu
+        pkgs.kh-melon-mix
+        pkgs.mcpelauncher-ui-qt
+        pkgs.melonds
+        (pkgs.withMangoHud pkgs.openmw)
+        (pkgs.prismlauncher.override {
+          jdks = [
+            pkgs.temurin-bin-8
+            (osConfig.my.jdk or pkgs.graalvmPackages.graalvm-oracle)
+          ];
+        })
+        (pkgs.retroarch.withCores (cores: [
+          cores.mupen64plus
+        ]))
+        pkgs.scarab
+        pkgs.wwrando
+        pkgs.wwrando-ap
+      ]
+      ++ lib.optionals hostPlatform.isx86_64 x86OnlyPackages
+      # Bottles, Heroic, and nixpkgs Wine expect x86 Wine/UMU runners or lack
+      # ARM64 FEX PE DLLs; Aurora runs Windows titles through Steam + Aurora-Proton.
+      ++ lib.optionals hostPlatform.isx86_64 [
+        (pkgs.bottles.override {
+          removeWarningPopup = true;
+        })
+        pkgs.heroic
+      ];
 
-    home.packages = [
-      pkgs.gcfeederd
-      pkgs.gcviewer
-      pkgs.me3
-      pkgs.wineWow64Packages.unstableFull
-      pkgs.winetricks
-    ];
+    home.packages =
+      [
+        pkgs.gcfeederd
+        pkgs.gcviewer
+        pkgs.me3
+      ]
+      ++ lib.optionals hostPlatform.isx86_64 [
+        pkgs.wineWow64Packages.unstableFull
+        pkgs.winetricks
+      ];
+
+    assertions = lib.optionals (hostPlatform.isLinux && !hostPlatform.isx86_64) (
+      map (pkg: {
+        assertion = !(lib.meta.availableOn hostPlatform pkg);
+        message = "${pkg.pname or pkg.name} is now available on ${hostPlatform.system}; move it out of x86OnlyPackages in homes/chris/games.nix.";
+      })
+      x86OnlyPackages
+    );
   };
 }

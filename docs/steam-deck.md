@@ -50,10 +50,10 @@ $ ~/.local/state/nix/profiles/home-manager-<n>-link/activate
 
 ## Adding games and Steam shortcuts
 
-- Add Deck games to `modules/home/games/default.nix` (or a per-game module if
-  mod symlinks are needed; Deck-only packages go in `homes/deck/default.nix`)
-  and run `just deploy-deck`. Workstation-only games belong in
-  `homes/chris/games.nix`.
+- Add Deck games to `modules/home/games/base.nix` (or `x86.nix` for x86_64-only
+  packages, or a per-game module if mod symlinks are needed; Deck-only packages
+  go in `homes/deck/default.nix`) and run `just deploy-deck`. Workstation-only
+  games belong in `homes/chris/games.nix`.
 - Shortcut fields:
   - **Target:** `/home/deck/.nix-profile/bin/<exe>`
   - **Start In:** `/home/deck/.nix-profile/bin/`

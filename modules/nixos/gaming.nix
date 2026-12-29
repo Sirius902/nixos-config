@@ -5,6 +5,8 @@
   ...
 }: let
   cfg = config.my.gaming;
+  inherit (pkgs.stdenv) hostPlatform;
+  x86OnlyCompatPackages = [pkgs.proton-wineland-v3-bin];
 in {
   options.my.gaming.enable = lib.mkEnableOption "gaming system support";
 
@@ -15,10 +17,8 @@ in {
       enable = true;
       remotePlay.openFirewall = true;
       localNetworkGameTransfers.openFirewall = true;
-      protontricks.enable = lib.mkDefault (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.protontricks);
-      extraCompatPackages = lib.mkDefault (
-        lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) [pkgs.proton-wineland-v3-bin]
-      );
+      protontricks.enable = lib.mkDefault hostPlatform.isx86_64;
+      extraCompatPackages = lib.mkDefault (lib.optionals hostPlatform.isx86_64 x86OnlyCompatPackages);
       extraPackages =
         [
           pkgs.mangohud
@@ -65,5 +65,12 @@ in {
         destination = "/lib/udev/rules.d/50-electromodder.rules";
       })
     ];
+    assertions = lib.optionals (!hostPlatform.isx86_64) (
+      map (pkg: {
+        assertion = !(lib.meta.availableOn hostPlatform pkg);
+        message = "${pkg.pname or pkg.name} is now available on ${hostPlatform.system}; move it out of x86OnlyCompatPackages in modules/nixos/gaming.nix.";
+      })
+      x86OnlyCompatPackages
+    );
   };
 }
