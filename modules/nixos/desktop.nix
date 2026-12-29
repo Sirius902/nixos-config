@@ -39,7 +39,7 @@ in {
           scheme = "Kanagawa";
           theme_mode = "dark";
         };
-        cursor.size = 16;
+        cursor.size = 24;
       };
     };
 

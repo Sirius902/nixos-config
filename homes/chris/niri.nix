@@ -12,7 +12,7 @@ in {
       gtk.enable = true;
       package = pkgs.pop-icon-theme;
       name = "Pop";
-      size = 16;
+      size = 24;
     };
 
     # TODO(Sirius902) noctalia's config watcher misses home-manager's atomic
