@@ -272,11 +272,6 @@ in {
       substituteInPlace soh/soh/Enhancements/randomizer/logic/cmake/RandoLogic.cmake \
         --replace-fail '"-DCMAKE_BUILD_TYPE=Release"' \
         '${lib.concatMapStringsSep " " (arg: ''"${arg}"'') rlsCmakeArgs}'
-
-      # The soh transpiler never emits rls_match.h; leaving it in OUTPUT makes
-      # ninja re-run codegen and relink soh during installPhase.
-      substituteInPlace soh/soh/Enhancements/randomizer/logic/cmake/RandoLogic.cmake \
-        --replace-fail '"''${RLS_OUTPUT_DIR}/rls_match.h"' ""
     '';
 
   postBuild = ''
@@ -334,7 +329,7 @@ in {
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/thread_pool ${thread_pool}/LICENSE.txt
     ''
     + lib.optionalString hasRandoLogic ''
-      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/ShipOfHarkinian-RandoLogic ../soh/soh/Enhancements/randomizer/logic/LICENSE
+      install -Dm644 -t $out/share/licenses/${finalAttrs.pname}/RandoLogicScript ../soh/soh/Enhancements/randomizer/logic/RandoLogicScript/LICENSE
     ''
     + lib.optionalString hasAssetsLicense ''
       install -Dm644 -t $out/share/licenses/${finalAttrs.pname} ../ASSETS-LICENSE.md ../CREDITS.md
