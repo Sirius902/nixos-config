@@ -25,7 +25,6 @@
   nlohmann_json,
   tinyxml-2,
   spdlog,
-  writeTextFile,
   fixDarwinDylibNames,
   applyPatches,
   libopus,
@@ -79,14 +78,6 @@ stdenv.mkDerivation (finalAttrs: let
     hash = "sha256-5MlscqbKlUm4nYW+Obf5KlnUdtHK/xlDUc4wxr52ySM=";
   };
 
-  stb_impl = writeTextFile {
-    name = "stb_impl.c";
-    text = ''
-      #define STB_IMAGE_IMPLEMENTATION
-      #include "stb_image.h"
-    '';
-  };
-
   stb' = fetchurl {
     name = "stb_image.h";
     url = "https://raw.githubusercontent.com/nothings/stb/0bc88af4de5fb022db643c2d8e549a0927749354/stb_image.h";
@@ -133,8 +124,6 @@ in {
   patches = [
     # macOS sandbox lacks sips/iconutil and fixup_bundle breaks Nix dylib paths.
     ./darwin-fixes.patch
-    # Nix sandbox has no network access to download stb_image.h at configure time.
-    ./disable-downloading-stb_image.patch
     # 5.1.0 renamed object_fz assets without bumping major; check minor too so
     # outdated mm.o2r archives trigger re-extraction instead of segfaulting.
     ./verify-archive-minor-version.patch
@@ -212,11 +201,9 @@ in {
   hardeningDisable = ["format"];
 
   preConfigure = ''
-    mkdir stb
-    cp ${stb'} ./stb/${stb'.name}
-    cp ${stb_impl} ./stb/${stb_impl.name}
-    substituteInPlace libultraship/cmake/dependencies/common.cmake \
-      --replace-fail "\''${STB_DIR}" "$(readlink -f ./stb)"
+    # libultraship downloads stb_image.h at configure time unless the build
+    # tree already holds a copy matching its pinned hash.
+    install -Dm644 ${stb'} build/_deps/stb/stb_image.h
   '';
 
   postPatch = ''
