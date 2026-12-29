@@ -172,7 +172,7 @@
       )
     fi
 
-    exec ${pkgs.fex}/bin/FEXInterpreter ${discordUnpacked}/opt/DiscordCanary/DiscordCanary "''${flags[@]}" "$@"
+    exec ${pkgs.fex}/bin/FEX ${discordUnpacked}/opt/DiscordCanary/DiscordCanary "''${flags[@]}" "$@"
   '';
 
   discordCanaryFex = pkgs.runCommand "discord-canary-fex-${version}" {} ''

@@ -123,6 +123,6 @@ $ doas sh -c '
   `aurora-fex-vk %command%`. For older DirectX titles that struggle under
   WineD3D OpenGL, test `WINE_D3D_CONFIG=renderer=vulkan %command%`.
 - `DiscordCanary` (`hosts/nixybingus/discord-fex.nix`) runs natively-unpacked
-  x86_64 Electron + ARM64 Moonlight under `FEXInterpreter`. Launch it from a
+  x86_64 Electron + ARM64 Moonlight under `FEX`. Launch it from a
   terminal first to inspect stderr (try `--no-sandbox` if Chromium's sandbox
   fails under FEX).
