@@ -36,6 +36,20 @@
     HandleLidSwitchDocked=ignore
   '';
 
+  # TODO(Sirius902) Drop once upstream nixos-aurora sets DefaultDependencies=no
+  # and Wants=cryptsetup-pre.target on initrd aurora-vendor-firmware; without
+  # them it waits on basic.target (after cryptsetup) and leaves blacklisted
+  # dockchannel-hid unloaded at the LUKS2 prompt.
+  boot.initrd.systemd.services.aurora-vendor-firmware = {
+    unitConfig.DefaultDependencies = false;
+    after = ["systemd-modules-load.service"];
+    wants = lib.mkIf (config.boot.initrd.luks.devices != {}) ["cryptsetup-pre.target"];
+    wantedBy = ["sysinit.target"];
+    before = ["shutdown.target"];
+    conflicts = ["shutdown.target"];
+    serviceConfig.RemainAfterExit = true;
+  };
+
   # Mirror aurora.sep's sudo/polkit Touch ID and password re-arm stack on doas.
   security.pam.services.doas = lib.mkIf config.security.doas.enable (
     let
