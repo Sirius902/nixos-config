@@ -219,6 +219,16 @@
           final.openal-soft
         ];
 
+      # TODO(Sirius902) Drop once nixpkgs' shadps4 carries -latomic or Clang + libstdc++
+      # stop emitting __atomic_compare_exchange calls for under-aligned std::atomic<T>.
+      env =
+        (prevAttrs.env or {})
+        // {
+          NIX_LDFLAGS = final.lib.concatStringsSep " " (
+            final.lib.toList (prevAttrs.env.NIX_LDFLAGS or []) ++ ["-latomic"]
+          );
+        };
+
       cmakeBuildType = "Release";
       dontStrip = false;
       separateDebugInfo = true;
