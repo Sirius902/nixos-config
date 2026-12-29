@@ -15,8 +15,12 @@ Installing, migrating, updating, and recovering the Apple Silicon NixOS host
   `inputs.nixpkgs` so Aurora's kernel, Mesa (Borealis), audio, FEX, and ARM64
   Steam stay binary-cached at `pkgs.aurorasilicon.org/nixos-aurora/cache`.
 - **4 KiB userspace (`user4k`):** The host kernel runs 16 KiB pages and uses
-  Aurora's `userpages 4k` launcher for Steam and FEX. `programs.steam.protontricks.enable`
-  stays `false` because `protontricks` invokes `steam.run-free` in 16 KiB pages.
+  Aurora's `userpages 4k` launcher for Steam and FEX. `modules/nixos/aurora.nix`
+  wraps `steam.run` and `steam.run-free` with `userpages 4k` (keeping
+  `steam-run` and `me3` in 4 KiB pages without rebuilding Aurora's cached
+  `steam` derivation); `programs.steam.protontricks.enable` stays `false`
+  because `protontricks` expects x86_64 Proton and `SteamLinuxRuntime_sniper`
+  paths.
 
 ## Initial cutover from Aurora NixOS Minimal
 
