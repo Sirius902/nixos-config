@@ -150,7 +150,14 @@
       src = prevAttrs.src.override {
         tag = null;
         rev = "43cc2751487d3fe2c194e8ed94eb40f49ee8b5dc";
-        hash = "sha256-0oqXxEs0o7dLqOUYVXiwIGjGCfxOVNLlERjk3HqNN4s=";
+        hash = "sha256-ZLfEAKp8cGJMD6qO5Q6imnLoohmWJjAg7UT6zXCzJxc=";
+
+        # TODO(Sirius902) Drop once nixpkgs' rpcs3 checks out 3rdparty/libchdr/libchdr.
+        postCheckout =
+          (prevAttrs.src.postCheckout or "")
+          + ''
+            git -C "$out/3rdparty" submodule update --init libchdr/libchdr
+          '';
       };
 
       # TODO(Sirius902) Drop once nixpkgs' rpcs3 installs udev rules with -m644 instead of -D.
