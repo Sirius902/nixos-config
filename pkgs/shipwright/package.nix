@@ -154,8 +154,8 @@ in {
   src = fetchFromGitHub {
     owner = "HarbourMasters";
     repo = "Shipwright";
-    rev = "c5449a9282a7ee0f865df60ac2e264cec3300400";
-    hash = "sha256-UE9HaX2TrUD2yL8dTOzQ2pP+tr/Pj7QLBIEZWrUHQPk=";
+    rev = "101b57f9f1cfd991613f4763216045b317d18e70";
+    hash = "sha256-vL09FQ6FGN1SY4uXmIhN2HY5aEjitUuSOwfi0LMx0wA=";
     fetchSubmodules = true;
   };
 
