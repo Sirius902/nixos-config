@@ -561,4 +561,26 @@
         };
     });
   })
+
+  (final: prev: {
+    # TODO(Sirius902) Drop once nixpkgs' steamcmd stops fetching solely from
+    # web.archive.org, which began blocking fetchurl's curl User-Agent with HTTP 429.
+    steamcmd = prev.steamcmd.overrideAttrs {
+      src = final.fetchurl {
+        urls = [
+          "mirror://debian/pool/non-free/s/steamcmd/steamcmd_0~20180105.orig.tar.xz"
+          "https://launchpad.net/ubuntu/+archive/primary/+files/steamcmd_0~20180105.orig.tar.xz"
+        ];
+        hash = "sha256-jOVOeqSNL9lkpUGl02rxMK+3Bwlge6pjVe2wFKpiTA0=";
+      };
+
+      # Debian's orig tarball has a single top-level directory and places
+      # `steamcmd` at its root rather than under `linux32/`.
+      preUnpack = "";
+      postUnpack = ''
+        mkdir -p "$sourceRoot/linux32"
+        mv "$sourceRoot/steamcmd" "$sourceRoot/linux32/steamcmd"
+      '';
+    };
+  })
 ]
