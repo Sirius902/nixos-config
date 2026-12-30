@@ -16,11 +16,14 @@
   networking.hostId = "b0e08309";
   networking.networkmanager.unmanaged = ["interface-name:enp6s0"];
 
-  boot.kernelParams = ["panic=10"];
-  systemd.settings.Manager = {
-    RuntimeWatchdogSec = "30s";
-    RebootWatchdogSec = "2min";
+  my.watchdog = {
+    enable = true;
+    softdog = true;
   };
+  # ASUS Z390 BIOS halts iTCO_wdt (timeleft stays at timeout), and intel_oc_wdt
+  # can halt POST in Safe Mode / F1; blacklist both so softdog claims watchdog0.
+  # TODO(Sirius902) Drop if a BIOS update unlocks iTCO_wdt countdown.
+  boot.blacklistedKernelModules = ["iTCO_wdt" "intel_oc_wdt"];
 
   my.microvms = {
     owner = "chris";

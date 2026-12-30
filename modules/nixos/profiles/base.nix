@@ -14,6 +14,7 @@
     ../openssh.nix
     ../zfs.nix
     ../memory.nix
+    ../watchdog.nix
   ];
 
   home-manager = {

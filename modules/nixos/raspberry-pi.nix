@@ -186,6 +186,8 @@
     '';
   };
 in {
+  imports = [./watchdog.nix];
+
   options.my.raspberryPi = {
     model = lib.mkOption {
       type = lib.types.nullOr (lib.types.enum ["pi3" "pi4"]);
@@ -201,6 +203,12 @@ in {
   };
 
   config = lib.mkIf (cfg.model != null) {
+    # bcm2835-wdt caps hardware timeouts at 15 s.
+    my.watchdog = {
+      runtimeTimeout = lib.mkDefault "14s";
+      rebootTimeout = lib.mkDefault "off";
+    };
+
     boot.loader.grub.enable = false;
     boot.loader.generic-extlinux-compatible = {
       enable = true;

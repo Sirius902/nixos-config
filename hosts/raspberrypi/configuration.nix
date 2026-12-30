@@ -27,12 +27,7 @@
   networking.hostId = "4786fd98";
   networking.modemmanager.enable = false;
 
-  boot.kernelParams = ["panic=10"];
-  # bcm2835-wdt caps hardware timeouts at 15 s.
-  systemd.settings.Manager = {
-    RuntimeWatchdogSec = "14s";
-    RebootWatchdogSec = "off";
-  };
+  my.watchdog.enable = true;
 
   # Keep the 200+ MiB nixpkgs source tree out of the Pi's runtime closure while
   # keeping `nix run nixpkgs#...` pinned to the exact commit the host runs.
