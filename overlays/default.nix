@@ -149,8 +149,8 @@
       version = "0.0.44-unstable-2026-12-30";
       src = prevAttrs.src.override {
         tag = null;
-        rev = "dbb8ea1ea1e5882a6fb0c64fb0ea98bc12e81668";
-        hash = "sha256-JWNLCaJ4wJB+D99YWT+wdifNPm56PSSwXzz0vANmMAQ=";
+        rev = "43cc2751487d3fe2c194e8ed94eb40f49ee8b5dc";
+        hash = "sha256-0oqXxEs0o7dLqOUYVXiwIGjGCfxOVNLlERjk3HqNN4s=";
       };
 
       # TODO(Sirius902) Drop once nixpkgs' rpcs3 installs udev rules with -m644 instead of -D.
