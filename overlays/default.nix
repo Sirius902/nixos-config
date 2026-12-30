@@ -441,6 +441,12 @@
         rev = "0b40863f64d0940f333fa1c638e75f86f8a26a33";
         hash = "sha256-ZyeLpAXFDGhuAd55hOZSEdaBEI3yuuJgUwgqVS7YkdA=";
       };
+      watcher = final.fetchFromGitHub {
+        owner = "e-dant";
+        repo = "watcher";
+        rev = "06f84a1314be18f5e697ebbf28c0fab2d17c9c39";
+        hash = "sha256-KoBJdjzYsZiZ/75z1fORpMHTnkSkUnAbxmOWke0a5xE=";
+      };
     in {
       version = "2609b-unstable-2026-12-30";
 
@@ -460,12 +466,15 @@
         + ''
           grep -qF 'GIT_TAG ${mgba.rev}' Externals/mGBA/CMakeLists.txt \
             || { echo "stale mGBA pin" >&2; exit 1; }
+          grep -qF 'GIT_TAG ${watcher.rev}' Externals/watcher/CMakeLists.txt \
+            || { echo "stale watcher pin" >&2; exit 1; }
         '';
 
       cmakeFlags =
         (prevAttrs.cmakeFlags or [])
         ++ [
           (final.lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_MGBA" "${mgba}")
+          (final.lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_WATCHER" "${watcher}")
         ];
 
       # Allow Archipelago's dolphin-memory-engine to read Dolphin's memory
