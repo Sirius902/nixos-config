@@ -5,6 +5,7 @@
   fetchFromGitHub,
   p7zip,
   python3,
+  runCommand,
   copyDesktopItems,
   makeDesktopItem,
   makeBinaryWrapper,
@@ -52,6 +53,9 @@ in
       ./0003-Write-bash_default.ini-to-config-directory.patch
       # FUTURE(Sirius902) Add patch for `bash.ini` paths?
     ];
+
+    # Keep patch offsets from copying *.orig backups into $out.
+    patchFlags = ["-p1" "--no-backup-if-mismatch"];
 
     nativeBuildInputs = [
       copyDesktopItems
@@ -128,18 +132,46 @@ in
       })
     ];
 
-    passthru.updateScript = _experimental-update-script-combinators.sequence [
-      (nix-update-script {
-        extraArgs = [
-          "--version=branch"
-          "--version-regex=v(.*)"
-        ];
-      })
-      {
-        command = [./update-taglists.py];
-        supportedFeatures = [];
-      }
-    ];
+    passthru = {
+      updateScript = _experimental-update-script-combinators.sequence [
+        (nix-update-script {
+          extraArgs = [
+            "--version=branch"
+            "--version-regex=v(.*)"
+          ];
+        })
+        {
+          command = [./update-taglists.py];
+          supportedFeatures = [];
+        }
+      ];
+
+      tests.smoke =
+        runCommand "wrye-bash-smoke-test" {
+          nativeBuildInputs = [finalAttrs.finalPackage];
+        } ''
+          wrye-bash --help >/dev/null
+
+          export HOME="$TMPDIR/home"
+          export XDG_CACHE_HOME="$TMPDIR/cache"
+          export XDG_CONFIG_HOME="$TMPDIR/config"
+          mkdir -p "$HOME"
+
+          # Headless launch exits at wx display init after early boot and game detection.
+          DISPLAY= WAYLAND_DISPLAY= wrye-bash || true
+
+          bugdump="$XDG_CACHE_HOME/wrye-bash/BashBugDump.log"
+          test -s "$bugdump"
+          grep -qF "Using Wrye Bash Version" "$bugdump"
+          grep -qF "Searching for game to manage:" "$bugdump"
+          grep -qF "wxPython version:" "$bugdump"
+          ! grep -qF "Traceback" "$bugdump"
+
+          test -s "$XDG_CONFIG_HOME/wrye-bash/bash_default.ini"
+
+          touch "$out"
+        '';
+    };
 
     meta = {
       homepage = "https://github.com/wrye-bash/wrye-bash";
