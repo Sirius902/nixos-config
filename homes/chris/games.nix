@@ -7,7 +7,7 @@
 }: let
   cfg = config.chris.games;
 in {
-  imports = [../../modules/home/games/full.nix];
+  imports = [../../modules/home/games];
 
   options.chris.games.fpsLimit = lib.mkOption {
     type = lib.types.nullOr lib.types.ints.positive;

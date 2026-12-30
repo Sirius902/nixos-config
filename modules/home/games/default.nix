@@ -8,8 +8,10 @@
 
   home.packages = [
     pkgs.archipelago
+    pkgs.loot
     pkgs.poptracker
     pkgs.rpcs3
+    pkgs.wrye-bash
     pkgs.xash3d-fwgs
   ];
 }

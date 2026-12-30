@@ -4,7 +4,7 @@
   ...
 }: {
   imports = [
-    ../../modules/home/games/base.nix
+    ../../modules/home/games
     ../../modules/home/helix.nix
     ../../modules/home/zellij
 
