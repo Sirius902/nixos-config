@@ -3,12 +3,15 @@
   stdenv,
   fetchurl,
   fetchFromGitHub,
+  binutils-unwrapped,
+  gtk3,
   p7zip,
   python3,
   runCommand,
   copyDesktopItems,
   makeDesktopItem,
   makeBinaryWrapper,
+  wrapGAppsHook3,
   _experimental-update-script-combinators,
   nix-update-script,
   taglistsFn ? lib.id,
@@ -61,11 +64,15 @@ in
       copyDesktopItems
       makeBinaryWrapper
       python
+      wrapGAppsHook3
     ];
 
     buildInputs = [
+      gtk3
       python
     ];
+
+    dontWrapGApps = true;
 
     strictDeps = true;
     __structuredAttrs = true;
@@ -96,10 +103,6 @@ in
       rm $out/share/${finalAttrs.pname}/Mopy/bash/l10n/*.po
       rm $out/share/${finalAttrs.pname}/Mopy/bash/l10n/template.pot
 
-      makeWrapper ${python.interpreter} $out/bin/${finalAttrs.pname} \
-        --prefix PATH : ${lib.makeBinPath [p7zip]} \
-        --add-flag "$out/share/${finalAttrs.pname}/Mopy/Wrye Bash Launcher.pyw"
-
       ${lib.concatStringsSep "\n" (lib.mapAttrsToList (
           game: taglist: "install -Dm644 ${taglist} $out/share/${finalAttrs.pname}/Mopy/taglists/${game}/taglist.yaml"
         )
@@ -113,6 +116,13 @@ in
       install -Dm644 Mopy/LICENSE-THIRD-PARTY $out/share/licenses/${finalAttrs.pname}/LICENSE-THIRD-PARTY
 
       runHook postInstall
+    '';
+
+    preFixup = ''
+      makeBinaryWrapper ${python.interpreter} $out/bin/${finalAttrs.pname} \
+        --prefix PATH : ${lib.makeBinPath [binutils-unwrapped p7zip]} \
+        --add-flag "$out/share/${finalAttrs.pname}/Mopy/Wrye Bash Launcher.pyw" \
+        "''${gappsWrapperArgs[@]}"
     '';
 
     desktopItems = [
@@ -150,7 +160,13 @@ in
         runCommand "wrye-bash-smoke-test" {
           nativeBuildInputs = [finalAttrs.finalPackage];
         } ''
-          wrye-bash --help >/dev/null
+          wb="$(command -v wrye-bash)"
+          "$wb" --help >/dev/null
+
+          LC_ALL=C grep -aqF "GDK_PIXBUF_MODULE_FILE" "$wb"
+          LC_ALL=C grep -aqF "librsvg" "$wb"
+          LC_ALL=C grep -aqF "gsettings-schemas" "$wb"
+          LC_ALL=C grep -aqF "GIO_EXTRA_MODULES" "$wb"
 
           export HOME="$TMPDIR/home"
           export XDG_CACHE_HOME="$TMPDIR/cache"
@@ -158,13 +174,17 @@ in
           mkdir -p "$HOME"
 
           # Headless launch exits at wx display init after early boot and game detection.
-          DISPLAY= WAYLAND_DISPLAY= wrye-bash || true
+          env -u PATH -u DISPLAY -u WAYLAND_DISPLAY \
+            -u GDK_PIXBUF_MODULE_FILE -u GIO_EXTRA_MODULES \
+            -u XDG_DATA_DIRS -u GSETTINGS_SCHEMA_DIR -u GTK_PATH \
+            "$wb" || true
 
           bugdump="$XDG_CACHE_HOME/wrye-bash/BashBugDump.log"
           test -s "$bugdump"
           grep -qF "Using Wrye Bash Version" "$bugdump"
           grep -qF "Searching for game to manage:" "$bugdump"
           grep -qF "wxPython version:" "$bugdump"
+          ! grep -qF "strings not found" "$bugdump"
           ! grep -qF "Traceback" "$bugdump"
 
           test -s "$XDG_CONFIG_HOME/wrye-bash/bash_default.ini"
