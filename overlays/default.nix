@@ -452,8 +452,8 @@
 
       src = prevAttrs.src.override {
         tag = null;
-        rev = "0eda94a58a31f5733e89206bff0863405d308b62";
-        hash = "sha256-vC4u8KJKAiy19lgLxiECDW2CEBP5l8P3f8HoKhncmoA=";
+        rev = "c0e9ed325a686c258f027355a357ca069d0a6229";
+        hash = "sha256-IxfsUa/NhRSLK8hsMf6neN0zIBbA1N2adTuPzq5+uUM=";
 
         leaveDotGit = false;
         postFetch = ''
