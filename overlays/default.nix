@@ -146,11 +146,11 @@
 
   (final: prev: {
     rpcs3 = prev.rpcs3.overrideAttrs (prevAttrs: {
-      version = "0.0.44-unstable-2026-12-30";
+      version = "0.0.44-unstable-2026-12-31";
       src = prevAttrs.src.override {
         tag = null;
-        rev = "43cc2751487d3fe2c194e8ed94eb40f49ee8b5dc";
-        hash = "sha256-ZLfEAKp8cGJMD6qO5Q6imnLoohmWJjAg7UT6zXCzJxc=";
+        rev = "0a84b9203024131f00ad8634cbce7296c0d39cb9";
+        hash = "sha256-KqpKQu4QleAqVwnJokPibAQ2cWljnJgQBNH4Mh1z2JQ=";
 
         # TODO(Sirius902) Drop once nixpkgs' rpcs3 checks out 3rdparty/libchdr/libchdr.
         postCheckout =
