@@ -47,6 +47,7 @@
       allowedNodes = [
         "sirius-lee"
         "nixtower"
+        "nixybingus"
         "steamdeck"
         "tralsebook-v2"
       ];

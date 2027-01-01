@@ -27,7 +27,7 @@ Disable Steam's built-in **Steam Cloud** in Properties for every Steam game
 managed by `savesync` (especially Oblivion, where Steam Cloud overwrites `.ess`
 without `.obse`).
 
-- **NixOS workstations (`sirius-lee`, `nixtower`):**
+- **NixOS workstations (`sirius-lee`, `nixtower`, `nixybingus`):**
   - Oblivion: `savesync run oblivion -- %command%`
   - Dark Souls II SotFS: `savesync run dark-souls-2-sotfs -- %command%`
 - **Steam Deck (`deck`):**
