@@ -66,11 +66,36 @@ fn find_libraryfolders_vdf() -> Result<PathBuf, String> {
         return Ok(PathBuf::from(p));
     }
     let home = home_dir()?;
-    let candidates = [
-        home.join(".local/share/Steam/steamapps/libraryfolders.vdf"),
-        home.join(".steam/steam/steamapps/libraryfolders.vdf"),
-        home.join("Library/Application Support/Steam/steamapps/libraryfolders.vdf"),
-    ];
+    let xdg_data_home = env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    let aurora_steam_root = env::var_os("AURORA_STEAM_ROOT")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    find_libraryfolders_vdf_in(
+        &home,
+        xdg_data_home.as_deref(),
+        aurora_steam_root.as_deref(),
+    )
+}
+
+fn find_libraryfolders_vdf_in(
+    home: &Path,
+    xdg_data_home: Option<&Path>,
+    aurora_steam_root: Option<&Path>,
+) -> Result<PathBuf, String> {
+    let mut candidates = Vec::new();
+    if let Some(root) = aurora_steam_root {
+        candidates.push(root.join("steamapps/libraryfolders.vdf"));
+    }
+    let data_home = xdg_data_home
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| home.join(".local/share"));
+    candidates.push(data_home.join("Steam/steamapps/libraryfolders.vdf"));
+    candidates.push(data_home.join("Steam-ARM64/steamapps/libraryfolders.vdf"));
+    candidates.push(home.join(".steam/steam/steamapps/libraryfolders.vdf"));
+    candidates.push(home.join(".steam/root/steamapps/libraryfolders.vdf"));
+    candidates.push(home.join("Library/Application Support/Steam/steamapps/libraryfolders.vdf"));
     for c in candidates {
         if c.is_file() {
             return Ok(c);
@@ -351,5 +376,39 @@ mod tests {
         )
         .unwrap();
         assert!(parse_libraryfolders_vdf(&vdf).is_err());
+    }
+
+    #[test]
+    fn finds_steam_arm64_and_aurora_root_vdf() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path();
+        let arm64_vdf = home.join(".local/share/Steam-ARM64/steamapps/libraryfolders.vdf");
+        fs::create_dir_all(arm64_vdf.parent().unwrap()).unwrap();
+        fs::write(&arm64_vdf, r#""libraryfolders" {}"#).unwrap();
+
+        assert_eq!(
+            find_libraryfolders_vdf_in(home, None, None).unwrap(),
+            arm64_vdf
+        );
+
+        let custom_root = home.join("custom-aurora-steam");
+        let custom_vdf = custom_root.join("steamapps/libraryfolders.vdf");
+        fs::create_dir_all(custom_vdf.parent().unwrap()).unwrap();
+        fs::write(&custom_vdf, r#""libraryfolders" {}"#).unwrap();
+
+        assert_eq!(
+            find_libraryfolders_vdf_in(home, None, Some(&custom_root)).unwrap(),
+            custom_vdf
+        );
+
+        let xdg = home.join("xdg-data");
+        let xdg_vdf = xdg.join("Steam-ARM64/steamapps/libraryfolders.vdf");
+        fs::create_dir_all(xdg_vdf.parent().unwrap()).unwrap();
+        fs::write(&xdg_vdf, r#""libraryfolders" {}"#).unwrap();
+
+        assert_eq!(
+            find_libraryfolders_vdf_in(home, Some(&xdg), None).unwrap(),
+            xdg_vdf
+        );
     }
 }
