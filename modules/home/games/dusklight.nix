@@ -18,13 +18,13 @@
     };
   };
 in {
-  home = {
-    packages = [
-      pkgs.dusklight
-      pkgs.dusklight-ap
-    ];
-    file = modLinks.homeFile;
-  };
+  imports = [./options.nix];
 
+  my.games.packages = [
+    pkgs.dusklight
+    pkgs.dusklight-ap
+  ];
+
+  home.file = modLinks.homeFile;
   xdg.dataFile = modLinks.dataFile;
 }

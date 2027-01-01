@@ -25,14 +25,14 @@
     };
   };
 in {
-  home = {
-    packages = [
-      pkgs.shipwright
-      pkgs.shipwright_stable
-      pkgs.shipwright-ap
-    ];
-    file = modLinks.homeFile;
-  };
+  imports = [./options.nix];
 
+  my.games.packages = [
+    pkgs.shipwright
+    pkgs.shipwright_stable
+    pkgs.shipwright-ap
+  ];
+
+  home.file = modLinks.homeFile;
   xdg.dataFile = modLinks.dataFile;
 }

@@ -17,10 +17,10 @@
     };
   };
 in {
-  home = {
-    packages = [pkgs._2ship2harkinian];
-    file = modLinks.homeFile;
-  };
+  imports = [./options.nix];
 
+  my.games.packages = [pkgs._2ship2harkinian];
+
+  home.file = modLinks.homeFile;
   xdg.dataFile = modLinks.dataFile;
 }

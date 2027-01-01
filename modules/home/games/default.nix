@@ -1,12 +1,13 @@
 {pkgs, ...}: {
   imports = [
+    ./options.nix
     ./_2ship2harkinian.nix
     ./dusklight.nix
     ./shipwright.nix
     ./zelda64recomp.nix
   ];
 
-  home.packages = [
+  my.games.packages = [
     pkgs.archipelago
     pkgs.loot
     pkgs.poptracker

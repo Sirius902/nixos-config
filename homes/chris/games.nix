@@ -44,18 +44,15 @@ in {
       WAYLANDDRV_FOCUS_LOSS = "0";
     };
 
-    home.packages = [
+    my.games.packages = [
       (pkgs.bottles.override {
         removeWarningPopup = true;
       })
       pkgs.dolphin-emu
-      pkgs.gcfeederd
-      pkgs.gcviewer
       pkgs.heroic
       pkgs.kh-melon-mix
       pkgs.kytyps5-qtlauncher_chenxiao
       pkgs.mcpelauncher-ui-qt
-      pkgs.me3
       pkgs.melonds
       (pkgs.withMangoHud pkgs.openmw)
       (pkgs.prismlauncher.override {
@@ -70,12 +67,18 @@ in {
       pkgs.scarab
       pkgs.shadps4-qtlauncher
       (pkgs.withMangoHud pkgs.tes3mp)
-      pkgs.wineWow64Packages.unstableFull
-      pkgs.winetricks
       pkgs.wwrando
       pkgs.wwrando-ap
       pkgs.xenia-canary
       pkgs.xivlauncher
+    ];
+
+    home.packages = [
+      pkgs.gcfeederd
+      pkgs.gcviewer
+      pkgs.me3
+      pkgs.wineWow64Packages.unstableFull
+      pkgs.winetricks
     ];
   };
 }

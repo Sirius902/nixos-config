@@ -1,5 +1,7 @@
 {pkgs, ...}: {
-  home.packages = [pkgs.zelda64recomp];
+  imports = [./options.nix];
+
+  my.games.packages = [pkgs.zelda64recomp];
 
   xdg.configFile = {
     "Zelda64Recompiled/mods/mm_recomp_rando.nrm".source = "${pkgs.mm-recomp-rando}/share/mm-recomp-rando/mm_recomp_rando.nrm";
