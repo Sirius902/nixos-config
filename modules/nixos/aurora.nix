@@ -36,6 +36,23 @@
   # 3-mic beamforming directly.
   my.micProcessing.enable = lib.mkOverride 900 false;
 
+  # TODO(Sirius902) Drop once WirePlumber's node/audio-group.lua propagates
+  # audio.channels and audio.position; without them, Steam's pw-audio-namespace
+  # loopback initializes as 2 UNK channels and zeroes FC/LFE/RL/RR/SL/SR on
+  # Aurora's 7.1 sgv2.voicing.* speaker sinks.
+  services.pipewire.wireplumber.extraConfig."99-disable-audio-group" = lib.mkIf config.services.pipewire.wireplumber.enable {
+    "wireplumber.profiles" = {
+      main = {
+        "node.audio-group" = "disabled";
+        "hooks.linking.target.find-audio-group" = "disabled";
+      };
+      policy = {
+        "node.audio-group" = "disabled";
+        "hooks.linking.target.find-audio-group" = "disabled";
+      };
+    };
+  };
+
   # TODO(Sirius902) Drop once upstream aurora-m5-platform-config stops setting
   # HandleLidSwitchDocked=suspend
   # (https://github.com/aurora-silicon/fedora-aurora/issues/1270).
