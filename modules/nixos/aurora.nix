@@ -27,9 +27,6 @@
   # Override Aurora's gamemode.nix mkDefault (false when aurora.desktop == "minimal").
   programs.gamemode.enable = lib.mkIf (config.my.gaming.enable or false) (lib.mkOverride 900 true);
 
-  # protontricks expects x86_64 Proton and SteamLinuxRuntime_sniper paths.
-  programs.steam.protontricks.enable = lib.mkIf config.programs.steam.enable (lib.mkOverride 900 false);
-
   # speakerguardd-v2 locks the speaker driver at quantum 512 and 99-asahi.conf
   # clamps PipeWire to e-cores (uclamp.max = 128), causing echo-cancel (480)
   # errors and DeepFilterNet RTF underruns; sgv2.mic.<board> runs Apple's
