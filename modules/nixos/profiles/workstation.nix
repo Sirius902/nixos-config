@@ -55,7 +55,7 @@
   programs.coolercontrol.enable = true;
 
   users.users.chris.extraGroups =
-    ["libvirtd" "nice"]
+    ["libvirtd"]
     ++ lib.optional config.my.librepods.enable "librepods";
 
   environment.systemPackages =

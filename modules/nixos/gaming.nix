@@ -60,15 +60,5 @@ in {
         destination = "/lib/udev/rules.d/50-electromodder.rules";
       })
     ];
-
-    users.groups.nice = {};
-    security.pam.loginLimits = [
-      {
-        domain = "@nice";
-        type = "-";
-        item = "nice";
-        value = "-20";
-      }
-    ];
   };
 }
