@@ -1,13 +1,13 @@
-{
+{lib, ...}: {
   nix = {
     linux-builder = {
       enable = true;
       ephemeral = true;
       maxJobs = 2;
       config.virtualisation = {
-        cores = 10;
+        cores = lib.mkDefault 10;
         darwin-builder = {
-          memorySize = 14 * 1024;
+          memorySize = lib.mkDefault (14 * 1024);
           diskSize = 64 * 1024;
         };
         # TODO(Sirius902) Drop once nixpkgs stops pinning the darwin entry of
@@ -18,5 +18,10 @@
     };
     # NOTE(Sirius902) Required for linux-builder
     settings.trusted-users = ["@admin"];
+  };
+
+  launchd.daemons.linux-builder.serviceConfig = {
+    LowPriorityIO = true;
+    Nice = 15;
   };
 }

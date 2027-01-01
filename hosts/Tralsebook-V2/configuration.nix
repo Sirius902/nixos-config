@@ -6,6 +6,11 @@
 
   users.users.chris.home = "/Users/chris";
 
+  nix.settings = {
+    max-jobs = 2;
+    cores = 4;
+  };
+
   home-manager.users.chris = {
     imports = [
       ../../homes/chris
