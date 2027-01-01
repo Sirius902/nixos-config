@@ -149,8 +149,8 @@
       version = "0.0.44-unstable-2026-12-31";
       src = prevAttrs.src.override {
         tag = null;
-        rev = "0a84b9203024131f00ad8634cbce7296c0d39cb9";
-        hash = "sha256-KqpKQu4QleAqVwnJokPibAQ2cWljnJgQBNH4Mh1z2JQ=";
+        rev = "726ef09504caf7c6f39311bfaccc845e7862b69b";
+        hash = "sha256-cftI8diZoE+NKFVyBff6/62Q12OQqrIbn2/AF19lxYw=";
 
         # TODO(Sirius902) Drop once nixpkgs' rpcs3 checks out 3rdparty/libchdr/libchdr.
         postCheckout =
