@@ -253,12 +253,12 @@
     });
 
     shadps4-qtlauncher = prev.shadps4-qtlauncher.overrideAttrs (prevAttrs: {
-      version = "0-unstable-2026-12-26";
+      version = "0-unstable-2026-12-31";
 
       src = prevAttrs.src.override {
         tag = null;
-        rev = "3bf20a1c80e8d8aa582479c2c0318ffc4abe5c91";
-        hash = "sha256-4m+lpwEqjenSaJTX0bYVz+DDEv/F3VFFLQz+L1PYjVk=";
+        rev = "806b4d039d1064fbcf7960451b4058f11b0dd550";
+        hash = "sha256-oaGP+V57ah3gpTGkFeEY1AB0b51+ySuxog1F2GN10IQ=";
 
         postCheckout = ''
           cd "$out"
