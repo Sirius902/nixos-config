@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -117,8 +118,110 @@
 
   # Run steam-run / steam-run-free under 4 KiB userpages without rebuilding
   # Aurora's cached steam derivation; mkAfter ensures this runs after Aurora's overlay.
+  #
+  # TODO(Sirius902) Drop the aurora-proton winedmo.dll overlay once upstream
+  # aurora-proton advances past GE-Proton11-9 (fixes the DirectShow MP3 cleanup
+  # lock-order deadlock and seek rewind hang;
+  # https://github.com/GloriousEggroll/proton-ge-custom/issues/865).
   nixpkgs.overlays = lib.mkAfter [
     (final: prev: let
+      auroraProtonPin = builtins.fromJSON (builtins.readFile "${inputs.aurora}/pkgs/proton/sources.json");
+      protonSource = name: final.fetchurl auroraProtonPin.archives.${name};
+
+      patchedWinedmo = final.stdenv.mkDerivation {
+        pname = "aurora-proton-winedmo";
+        inherit (auroraProtonPin) version;
+        src = protonSource "wine";
+
+        nativeBuildInputs = [
+          final.autoconf
+          final.autoPatchelfHook
+          final.bison
+          final.flex
+          final.perl
+          final.pkg-config
+          final.python3
+          final.util-linux
+        ];
+        buildInputs = [
+          final.ffmpeg-headless
+          final.stdenv.cc.cc.lib
+          final.zlib
+        ];
+
+        dontAutoPatchelf = true;
+        dontStrip = true;
+        hardeningDisable = ["all"];
+
+        configurePhase = ''
+          runHook preConfigure
+          unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
+          export XDG_CACHE_HOME="$TMPDIR/cache"
+
+          originalWineSource="$PWD"
+          mkdir -p "$TMPDIR/ge/wine-staging"
+          tar -xf ${protonSource "ge-source"} -C "$TMPDIR/ge" --strip-components=1
+          tar -xf ${protonSource "wine-staging"} -C "$TMPDIR/ge/wine-staging" --strip-components=1
+          rmdir "$TMPDIR/ge/wine" 2>/dev/null || true
+          mv "$originalWineSource" "$TMPDIR/ge/wine"
+          wineSource="$TMPDIR/ge/wine"
+          cd "$wineSource"
+
+          substituteInPlace "$TMPDIR/ge/wine-staging/patches/gitapply.sh" --replace-fail '|+|-' '|[+]|-'
+          patchShebangs tools dlls/winevulkan "$TMPDIR/ge/wine-staging/staging" "$TMPDIR/ge/wine-staging/patches"
+          (cd "$TMPDIR/ge/wineopenxr" && patch -Np1 < ../patches/wineopenxr/wineopenxr_decouple.patch)
+          {
+            head -n 14 "$TMPDIR/ge/patches/protonprep-valve-staging.sh"
+            sed -n '/^### (2) WINE PATCHING ###/,/^### END WINE PATCHING ###/p' "$TMPDIR/ge/patches/protonprep-valve-staging.sh" |
+              sed -e '/^[[:space:]]*git reset --hard HEAD/d' \
+                  -e '/^[[:space:]]*git clean -xdf/d' \
+                  -e 's|git revert --no-commit e813ca5771658b00875924ab88d525322e50d39f|patch -Rp1 < ${protonSource "restore-configure"}|'
+          } > "$TMPDIR/ge/prepare-wine.sh"
+          (cd "$TMPDIR/ge" && bash -e prepare-wine.sh)
+
+          cd "$wineSource"
+          patch -Np1 -F0 --no-backup-if-mismatch < ${../../patches/aurora-proton/winedmo-quartz-transform-lock-order.patch}
+          patch -Np1 -F0 --no-backup-if-mismatch < ${../../patches/aurora-proton/winedmo-parser-rewind-after-delivery.patch}
+
+          perl tools/make_requests
+          perl tools/make_specfiles
+          (cd dlls/winevulkan && python3 make_vulkan -x ${protonSource "vk-xml"} -X ${protonSource "video-xml"})
+          autoreconf -if
+
+          mingw="$TMPDIR/llvm-mingw"
+          mkdir "$mingw"
+          tar -xf ${protonSource "llvm-mingw"} --strip-components=1 -C "$mingw"
+          patchShebangs --build "$mingw/bin"
+          autoPatchelf --no-recurse "$mingw/bin" "$mingw/lib"
+          export PATH="$mingw/bin:$PATH"
+
+          mkdir build
+          cd build
+          ../configure --enable-archs=arm64ec,aarch64,i386,x86_64 \
+            --with-mingw=clang --with-ffmpeg --disable-tests \
+            --without-x --without-wayland --without-freetype
+          runHook postConfigure
+        '';
+
+        buildPhase = ''
+          runHook preBuild
+          make -j "$NIX_BUILD_CORES" __tooldeps__
+          make -j "$NIX_BUILD_CORES" \
+            dlls/winedmo/aarch64-windows/winedmo.dll \
+            dlls/winedmo/i386-windows/winedmo.dll \
+            dlls/winedmo/x86_64-windows/winedmo.dll
+          runHook postBuild
+        '';
+
+        installPhase = ''
+          runHook preInstall
+          for arch in aarch64-windows i386-windows x86_64-windows; do
+            install -Dm444 "dlls/winedmo/$arch/winedmo.dll" "$out/lib/wine/$arch/winedmo.dll"
+          done
+          runHook postInstall
+        '';
+      };
+
       wrapSteamRun = pkg:
         final.symlinkJoin {
           name = "${pkg.name}-user4k";
@@ -139,9 +242,70 @@
           override = args: wrapSteam (steam.override args);
         }
         steam;
-    in {
-      steam = wrapSteam prev.steam;
-    })
+    in
+      lib.optionalAttrs prev.stdenv.hostPlatform.isAarch64 {
+        aurora-proton = assert lib.assertMsg (auroraProtonPin.version == "11-9")
+        "upstream aurora-proton moved to ${auroraProtonPin.version}; drop the winedmo.dll overlay if GE-Proton >= 11-12";
+          final.stdenvNoCC.mkDerivation {
+            inherit (prev.aurora-proton) pname version meta;
+            dontUnpack = true;
+            dontBuild = true;
+            dontFixup = true;
+            preferLocalBuild = true;
+            allowSubstitutes = false;
+            nativeBuildInputs = [final.llvmPackages.llvm];
+
+            installPhase = ''
+              runHook preInstall
+              mkdir -p "$out"
+              cp -a --reflink=auto "${prev.aurora-proton}/." "$out/"
+
+              expected=$(printf '%s\n' \
+                "$out/files/lib/wine/aarch64-windows/winedmo.dll" \
+                "$out/files/lib/wine/i386-windows/winedmo.dll" \
+                "$out/files/lib/wine/x86_64-windows/winedmo.dll")
+              actual=$(find "$out/files/lib/wine" -name winedmo.dll | sort)
+              [ "$actual" = "$expected" ] || {
+                echo "unexpected winedmo.dll layout in aurora-proton:" >&2
+                diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") >&2
+                exit 1
+              }
+
+              pe_signature() {
+                local dll="$1"
+                llvm-readobj --file-headers --coff-load-config "$dll" \
+                  | grep -E '^[[:space:]]*(Machine:|CHPEMetadata \[|DynamicValueRelocTableOffset:)' \
+                  | sed 's/DynamicValueRelocTableOffset: 0x0$/DynamicValueRelocTableOffset: ZERO/; s/DynamicValueRelocTableOffset: 0x[1-9a-fA-F].*/DynamicValueRelocTableOffset: NONZERO/'
+                echo "--- EXPORTS ---"
+                llvm-readobj --coff-exports "$dll" | grep -E '^[[:space:]]*Name:' | sort
+                echo "--- IMPORTS ---"
+                llvm-readobj --coff-imports "$dll" | grep -E '^[[:space:]]*Name:' | sort -u
+              }
+
+              for arch in aarch64-windows i386-windows x86_64-windows; do
+                orig="${prev.aurora-proton}/files/lib/wine/$arch/winedmo.dll"
+                patched="${patchedWinedmo}/lib/wine/$arch/winedmo.dll"
+                diff -u <(pe_signature "$orig") <(pe_signature "$patched") || {
+                  echo "PE ABI mismatch for $arch/winedmo.dll" >&2
+                  exit 1
+                }
+                chmod u+w "$out/files/lib/wine/$arch" "$out/files/lib/wine/$arch/winedmo.dll"
+                install -m444 "$patched" "$out/files/lib/wine/$arch/winedmo.dll"
+              done
+              runHook postInstall
+            '';
+
+            passthru =
+              (prev.aurora-proton.passthru or {})
+              // {
+                winedmo = patchedWinedmo;
+                unwrapped = prev.aurora-proton;
+              };
+          };
+      }
+      // {
+        steam = wrapSteam prev.steam;
+      })
   ];
 
   environment.systemPackages = [pkgs.fex];
