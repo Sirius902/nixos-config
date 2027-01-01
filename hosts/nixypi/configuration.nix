@@ -8,6 +8,7 @@
     ./hardware-configuration.nix
     ../../modules/nixos/profiles/base.nix
     ../../modules/nixos/raspberry-pi.nix
+    ../../modules/nixos/services/savesync-server
   ];
 
   my.raspberryPi.model = "pi4";
