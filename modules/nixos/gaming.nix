@@ -18,7 +18,10 @@ in {
       protontricks.enable = true;
       extraCompatPackages = lib.mkDefault [pkgs.proton-wineland-v3-bin];
       extraPackages =
-        [pkgs.mangohud]
+        [
+          pkgs.mangohud
+          pkgs.savesync
+        ]
         ++ lib.optional config.programs.niri.enable config.programs.niri.package;
     };
 

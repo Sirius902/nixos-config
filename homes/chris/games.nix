@@ -7,7 +7,11 @@
 }: let
   cfg = config.chris.games;
 in {
-  imports = [../../modules/home/games];
+  imports = [
+    ../../modules/home/games
+    ../../modules/home/savesync
+    ../../modules/home/savesync/games.nix
+  ];
 
   options.chris.games.fpsLimit = lib.mkOption {
     type = lib.types.nullOr lib.types.ints.positive;
@@ -16,6 +20,8 @@ in {
   };
 
   config = {
+    my.savesync.enable = true;
+
     programs.mangohud = {
       enable = true;
       enableSessionWide = true;
