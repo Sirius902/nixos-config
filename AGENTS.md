@@ -19,4 +19,6 @@ relevant doc before changing anything it covers.
   microVM servers (referenced by preflight errors).
 - `docs/netboot.md`: staging the recovery image, toggling `raspberrypi`'s
   netboot server, and rescuing `hee-ho`.
+- `docs/savesync.md`: operating `savesync`, formatting `nixypi`'s external SSD,
+  setting up replication, and migrating primary between hosts.
 - `docs/windows.md`: exporting Helix and Zellij configs for Windows.
