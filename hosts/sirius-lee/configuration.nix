@@ -15,6 +15,9 @@
     cores = 8;
   };
 
+  # Keep Nix builds on CCD1 (frequency die) so they cannot evict CCD0's 3D V-Cache.
+  systemd.slices.nix.sliceConfig.AllowedCPUs = "8-15,24-31";
+
   boot.kernelModules = ["nct6683"];
 
   services.tailscale = {
