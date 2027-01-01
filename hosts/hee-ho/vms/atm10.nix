@@ -3,7 +3,7 @@
     vcpu = 8;
     memory = 21504; # MiB: -Xmx16G heap + ~5 GiB JVM overhead for the pack + guest
     ports.tcp = [25565];
-    oomScoreAdjust = 1000;
+    oomScoreAdjust = 350;
     data = {
       dataset = "data/mc/atm10";
       path = "/media/data/mc/servers/atm10";

@@ -8,7 +8,7 @@
       tcp = [27015];
       udp = [27015];
     };
-    oomScoreAdjust = 800;
+    oomScoreAdjust = 300;
     data = {
       dataset = "data/srv/synergyds";
       path = "/media/data/srv/synergyds";

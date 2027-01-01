@@ -394,6 +394,7 @@
           ExecStop = lib.getExe' (runnerOf name) "microvm-shutdown";
           TimeoutStartSec = "3min";
           TimeoutStopSec = "5min";
+          Slice = "vm.slice";
           OOMScoreAdjust = vm.oomScoreAdjust;
           DevicePolicy = "closed";
           DeviceAllow = ["/dev/kvm rw"];
@@ -608,6 +609,8 @@ in {
     systemd = lib.mkMerge (lib.mapAttrsToList vmUnits cfg
       ++ [
         {
+          slices.vm.description = "MicroVM Slice";
+
           tmpfiles.rules =
             [
               "d /run/vm 0755 root root - -"

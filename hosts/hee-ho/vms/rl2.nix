@@ -6,7 +6,7 @@
       tcp = [25565];
       udp = [24454]; # Simple Voice Chat
     };
-    oomScoreAdjust = 1000;
+    oomScoreAdjust = 350;
     data = {
       dataset = "data/mc/rl2";
       path = "/media/data/mc/servers/rl2";

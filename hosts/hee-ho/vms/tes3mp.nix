@@ -7,7 +7,7 @@
     ports.udp = [25565];
     egress = "none";
     autostart = true;
-    oomScoreAdjust = 500;
+    oomScoreAdjust = 250;
     data = {
       dataset = "data/srv/tes3mp";
       path = "/media/data/srv/tes3mp";

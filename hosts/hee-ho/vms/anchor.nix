@@ -11,7 +11,7 @@
     # variable or config file reaches it.
     ports.tcp = [43383];
     egress = "none";
-    oomScoreAdjust = 500;
+    oomScoreAdjust = 250;
     data = {
       dataset = "data/srv/anchor";
       path = "/media/data/srv/anchor";
