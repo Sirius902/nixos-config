@@ -1,4 +1,18 @@
-final: _: {
+final: _: let
+  # Attach top-level package attributes outside `passthru` so outer wrappers
+  # copying `pkg.passthru` do not inherit an inner `override`.
+  forwardAttrs = wrap: pkg:
+    final.lib.extendDerivation true (
+      final.lib.optionalAttrs (pkg ? version) {inherit (pkg) version;}
+      // final.lib.optionalAttrs (pkg ? pname) {inherit (pkg) pname;}
+      // final.lib.optionalAttrs (pkg ? override && final.lib.isFunction pkg.override) {
+        override = final.lib.mirrorFunctionArgs pkg.override (args: wrap (pkg.override args));
+      }
+      // final.lib.optionalAttrs (pkg ? overrideAttrs && final.lib.isFunction pkg.overrideAttrs) {
+        overrideAttrs = f: wrap (pkg.overrideAttrs f);
+      }
+    );
+in {
   # Re-export `pkg` with every `bin/` entry wrapped in a clean Nix driver and
   # loader environment for non-NixOS Steam launches (no `/run/opengl-driver`,
   # foreign Steam runtime env vars). See docs/steam-deck.md.
@@ -167,42 +181,44 @@ final: _: {
     # Preserve `pkg.name`: Home Manager retires previous profiles by matching
     # store paths ending in "home-manager-path", so adding a suffix causes
     # activation file conflicts.
-    final.runCommandCC pkg.name {
-      nativeBuildInputs = [final.makeWrapper];
-      buildInputs = [final.glibc.static];
-      preferLocalBuild = true;
-      allowSubstitutes = false;
-      passthru = (pkg.passthru or {}) // {unwrapped = pkg;};
-      # An `outputsToInstall` naming outputs this derivation lacks breaks
-      # every `buildEnv`; the rest of `meta` carries through, `priority`
-      # included.
-      meta = removeAttrs (pkg.meta or {}) ["outputsToInstall"];
-    } ''
-      shopt -s nullglob
+    forwardAttrs final.wrapForSteam pkg (
+      final.runCommandCC pkg.name {
+        nativeBuildInputs = [final.makeWrapper];
+        buildInputs = [final.glibc.static];
+        preferLocalBuild = true;
+        allowSubstitutes = false;
+        passthru = (pkg.passthru or {}) // {unwrapped = pkg;};
+        # An `outputsToInstall` naming outputs this derivation lacks breaks
+        # every `buildEnv`; the rest of `meta` carries through, `priority`
+        # included.
+        meta = removeAttrs (pkg.meta or {}) ["outputsToInstall"];
+      } ''
+        shopt -s nullglob
 
-      mkdir -p $out
-      for entry in ${pkg}/*; do
-        ln -s "$entry" "$out/$(basename "$entry")"
-      done
-
-      if [ -d ${pkg}/bin ]; then
-        rm $out/bin
-        mkdir $out/bin
-        $CC -Os -static -o "$out/bin/.wrap-for-steam" ${shim}
-        for exe in ${pkg}/bin/*; do
-          name=$(basename "$exe")
-          # Skip non-executable bin/ entries so makeWrapper does not abort on
-          # the merged profile without naming the offending package.
-          if [ ! -f "$exe" ] || [ ! -x "$exe" ]; then
-            ln -s "$exe" "$out/bin/$name"
-            continue
-          fi
-          makeWrapper "$exe" "$out/bin/.$name-env" ${escapeShellArgs args}
-          ln "$out/bin/.wrap-for-steam" "$out/bin/$name"
+        mkdir -p $out
+        for entry in ${pkg}/*; do
+          ln -s "$entry" "$out/$(basename "$entry")"
         done
-        rm "$out/bin/.wrap-for-steam"
-      fi
-    '';
+
+        if [ -d ${pkg}/bin ]; then
+          rm $out/bin
+          mkdir $out/bin
+          $CC -Os -static -o "$out/bin/.wrap-for-steam" ${shim}
+          for exe in ${pkg}/bin/*; do
+            name=$(basename "$exe")
+            # Skip non-executable bin/ entries so makeWrapper does not abort on
+            # the merged profile without naming the offending package.
+            if [ ! -f "$exe" ] || [ ! -x "$exe" ]; then
+              ln -s "$exe" "$out/bin/$name"
+              continue
+            fi
+            makeWrapper "$exe" "$out/bin/.$name-env" ${escapeShellArgs args}
+            ln "$out/bin/.wrap-for-steam" "$out/bin/$name"
+          done
+          rm "$out/bin/.wrap-for-steam"
+        fi
+      ''
+    );
 
   # OpenGL has no implicit Vulkan-style layer, so preload libMangoHud_shim.so
   # gated on the same MANGOHUD/DISABLE_MANGOHUD vars the Vulkan layer checks.
@@ -229,31 +245,33 @@ final: _: {
     if !lib.meta.availableOn final.stdenv.hostPlatform final.mangohud
     then pkg
     else
-      final.runCommand pkg.name {
-        nativeBuildInputs = [final.makeWrapper];
-        preferLocalBuild = true;
-        allowSubstitutes = false;
-        passthru = (pkg.passthru or {}) // {unwrapped = pkg;};
-        meta = removeAttrs (pkg.meta or {}) ["outputsToInstall"];
-      } ''
-        shopt -s nullglob
+      forwardAttrs final.withMangoHud pkg (
+        final.runCommand pkg.name {
+          nativeBuildInputs = [final.makeWrapper];
+          preferLocalBuild = true;
+          allowSubstitutes = false;
+          passthru = (pkg.passthru or {}) // {unwrapped = pkg;};
+          meta = removeAttrs (pkg.meta or {}) ["outputsToInstall"];
+        } ''
+          shopt -s nullglob
 
-        mkdir -p $out
-        for entry in ${pkg}/*; do
-          ln -s "$entry" "$out/$(basename "$entry")"
-        done
-
-        if [ -d ${pkg}/bin ]; then
-          rm $out/bin
-          mkdir $out/bin
-          for exe in ${pkg}/bin/*; do
-            name=$(basename "$exe")
-            if [ ! -f "$exe" ] || [ ! -x "$exe" ]; then
-              ln -s "$exe" "$out/bin/$name"
-              continue
-            fi
-            makeWrapper "$exe" "$out/bin/$name" --inherit-argv0 --run ${lib.escapeShellArg gate}
+          mkdir -p $out
+          for entry in ${pkg}/*; do
+            ln -s "$entry" "$out/$(basename "$entry")"
           done
-        fi
-      '';
+
+          if [ -d ${pkg}/bin ]; then
+            rm $out/bin
+            mkdir $out/bin
+            for exe in ${pkg}/bin/*; do
+              name=$(basename "$exe")
+              if [ ! -f "$exe" ] || [ ! -x "$exe" ]; then
+                ln -s "$exe" "$out/bin/$name"
+                continue
+              fi
+              makeWrapper "$exe" "$out/bin/$name" --inherit-argv0 --run ${lib.escapeShellArg gate}
+            done
+          fi
+        ''
+      );
 }
