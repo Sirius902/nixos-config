@@ -9,9 +9,9 @@
 
   aurora.update.flake = "/home/chris/Dev/nixos#nixybingus";
 
-  my.memory = {
-    enable = true;
-    ramGiB = 24;
+  nix.settings = {
+    max-jobs = 2;
+    cores = 4;
   };
 
   users.users.chris.uid = 1000;
