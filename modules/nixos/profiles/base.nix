@@ -11,6 +11,7 @@
     inputs.secrets.nixosModules.default
     inputs.home-manager.nixosModules.default
     ../kernel.nix
+    ../nix.nix
     ../openssh.nix
     ../zfs.nix
     ../watchdog.nix
@@ -41,8 +42,6 @@
     map (k: k // {path = "/persist" + k.path;}) options.services.openssh.hostKeys.default
   );
 
-  nix.settings.trusted-users = ["@wheel"];
-
   security.doas = {
     enable = true;
     extraRules = [
@@ -64,10 +63,22 @@
     };
   };
 
-  # Keep the OOM-killer off the remote-access path under memory pressure (sshd
-  # is already -1000).
-  systemd.services.tailscaled.serviceConfig = lib.mkIf config.services.tailscale.enable {
-    OOMScoreAdjust = -900;
+  # Keep the OOM-killer off the remote-access path under memory pressure.
+  # sshd is omitted from OOMScoreAdjust: OpenSSH self-sets -1000 on the
+  # listener and restores its startup score on sshd-session children.
+  systemd.services = {
+    sshd.serviceConfig = lib.mkIf (config.services.openssh.enable && !config.services.openssh.startWhenNeeded) {
+      OOMPolicy = "continue";
+    };
+    tailscaled.serviceConfig = lib.mkIf config.services.tailscale.enable {
+      OOMScoreAdjust = -900;
+    };
+    NetworkManager.serviceConfig = lib.mkIf config.networking.networkmanager.enable {
+      OOMScoreAdjust = -900;
+    };
+    systemd-resolved.serviceConfig = lib.mkIf config.services.resolved.enable {
+      OOMScoreAdjust = -900;
+    };
   };
 
   services.zfs.autoScrub.enable = lib.mkIf config.boot.zfs.enabled (lib.mkDefault true);

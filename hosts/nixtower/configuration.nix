@@ -9,6 +9,11 @@
 
   my.zfs.arcMaxGiB = 8;
 
+  nix.settings = {
+    max-jobs = 2;
+    cores = 6;
+  };
+
   boot.kernelModules = ["nct6775"];
   # Suppress Rocket Lake CPU M.2 slot (0000:00:06.0) + 990 PRO ASPM AER spam.
   boot.kernelParams = ["pcie_aspm=off"];

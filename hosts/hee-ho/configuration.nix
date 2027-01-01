@@ -36,6 +36,17 @@
   # cloud-hypervisor backs guest RAM with Shmem (anonymous LRU); avoid swapping live VMs into zram.
   boot.kernel.sysctl."vm.swappiness" = 60;
 
+  systemd.slices.nix.sliceConfig = {
+    MemoryHigh = "3G";
+    MemoryMax = "4G";
+    MemorySwapMax = "2G";
+  };
+
+  nix.settings = {
+    max-jobs = 1;
+    cores = 2;
+  };
+
   # Native test servers, reachable only over Tailscale; 32069 is hkmp. The
   # microVMs open their own ports (vms/).
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [25566 32069];

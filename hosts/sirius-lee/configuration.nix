@@ -10,6 +10,11 @@
 
   my.zfs.arcMaxGiB = 16;
 
+  nix.settings = {
+    max-jobs = 2;
+    cores = 8;
+  };
+
   boot.kernelModules = ["nct6683"];
 
   services.tailscale = {

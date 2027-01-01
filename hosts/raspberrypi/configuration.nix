@@ -51,6 +51,11 @@
     memoryPercent = 100;
   };
 
+  nix.settings = {
+    max-jobs = 1;
+    cores = 1;
+  };
+
   environment.systemPackages = [
     pkgs.wakeonlan
   ];

@@ -205,6 +205,7 @@ in {
     systemd.services.dnsmasq = {
       after = ["netboot-init.service"];
       requires = ["netboot-init.service"];
+      serviceConfig.OOMScoreAdjust = -900;
     };
 
     systemd.services.netboot-http = {
@@ -217,6 +218,7 @@ in {
         Group = "netboot";
         UMask = "0022";
         Restart = "on-failure";
+        OOMScoreAdjust = -900;
         ExecStart = lib.concatStringsSep " " [
           (lib.getExe pkgs.python3)
           "${./netboot-http.py}"

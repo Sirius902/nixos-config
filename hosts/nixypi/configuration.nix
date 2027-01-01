@@ -39,6 +39,11 @@
     SyncIntervalSec = "10m";
   };
 
+  nix.settings = {
+    max-jobs = 1;
+    cores = 2;
+  };
+
   environment.systemPackages = [
     pkgs.wakeonlan
   ];
