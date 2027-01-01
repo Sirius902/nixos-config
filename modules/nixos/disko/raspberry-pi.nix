@@ -5,7 +5,6 @@
   ...
 }: let
   cfg = config.my.disko.raspberryPi;
-  ramGiB = config.my.memory.ramGiB or null;
 
   mkSubvol = mountpoint: {
     inherit mountpoint;
@@ -54,8 +53,8 @@ in {
 
     tmpOnDisk = lib.mkOption {
       type = lib.types.bool;
-      default = ramGiB == null || ramGiB <= 2;
-      defaultText = lib.literalMD "`true` when `my.memory.ramGiB` is unset or ≤ 2 GiB, `false` otherwise";
+      default = config.my.raspberryPi.model == "pi3";
+      defaultText = lib.literalMD "`true` on `pi3`, `false` on `pi4`";
       description = "Back /tmp with a @tmp Btrfs subvolume instead of a dedicated tmpfs.";
     };
 

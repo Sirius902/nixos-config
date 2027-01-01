@@ -8,13 +8,33 @@
     && config.fileSystems ? "/tmp"
     && config.fileSystems."/tmp".fsType == "zfs";
 in {
-  options.my.zfs.rollbackTmp.enable = lib.mkOption {
-    type = lib.types.bool;
-    default = hasZfsTmp;
-    description = "Roll back the ZFS /tmp dataset to @blank on boot before tmp.mount.";
+  options.my.zfs = {
+    rollbackTmp.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = hasZfsTmp;
+      description = "Roll back the ZFS /tmp dataset to @blank on boot before tmp.mount.";
+    };
+
+    arcMaxGiB = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      example = 16;
+      description = "ZFS ARC cap in GiB via modprobe (null leaves ARC uncapped).";
+    };
   };
 
   config = lib.mkMerge [
+    (lib.mkIf (config.my.zfs.arcMaxGiB != null) {
+      assertions = [
+        {
+          assertion = config.boot.zfs.enabled;
+          message = "my.zfs.arcMaxGiB requires boot.zfs.enabled.";
+        }
+      ];
+
+      boot.extraModprobeConfig = "options zfs zfs_arc_max=${toString (config.my.zfs.arcMaxGiB * 1024 * 1024 * 1024)}";
+    })
+
     (lib.mkIf config.my.zfs.rollbackTmp.enable {
       assertions = [
         {

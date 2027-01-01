@@ -32,11 +32,9 @@
     ];
   };
 
-  my.memory = {
-    enable = true;
-    ramGiB = 32;
-    arcMaxGiB = 6;
-  };
+  my.zfs.arcMaxGiB = 6;
+  # cloud-hypervisor backs guest RAM with Shmem (anonymous LRU); avoid swapping live VMs into zram.
+  boot.kernel.sysctl."vm.swappiness" = 60;
 
   # Native test servers, reachable only over Tailscale; 32069 is hkmp. The
   # microVMs open their own ports (vms/).

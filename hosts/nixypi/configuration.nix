@@ -39,11 +39,6 @@
     SyncIntervalSec = "10m";
   };
 
-  my.memory = {
-    enable = true;
-    ramGiB = 8;
-  };
-
   environment.systemPackages = [
     pkgs.wakeonlan
   ];

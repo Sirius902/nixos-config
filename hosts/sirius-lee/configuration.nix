@@ -8,10 +8,7 @@
 
   networking.hostId = "49e32584";
 
-  my.memory = {
-    enable = true;
-    ramGiB = 64;
-  };
+  my.zfs.arcMaxGiB = 16;
 
   boot.kernelModules = ["nct6683"];
 

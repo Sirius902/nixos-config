@@ -13,7 +13,6 @@
     ../kernel.nix
     ../openssh.nix
     ../zfs.nix
-    ../memory.nix
     ../watchdog.nix
   ];
 
@@ -72,6 +71,25 @@
   };
 
   services.zfs.autoScrub.enable = lib.mkIf config.boot.zfs.enabled (lib.mkDefault true);
+
+  zramSwap = {
+    enable = true;
+    algorithm = lib.mkDefault "zstd";
+    memoryPercent = lib.mkDefault 50;
+  };
+
+  boot.kernel.sysctl = {
+    "vm.swappiness" = lib.mkDefault (
+      if config.boot.zfs.enabled
+      then 133
+      else 180
+    );
+    # zram has no rotational seek penalty; avoid decompressing 8-page swap clusters
+    # and raise kswapd's free-memory headroom so background reclaim avoids stalls.
+    "vm.page-cluster" = 0;
+    "vm.watermark_boost_factor" = 0;
+    "vm.watermark_scale_factor" = 125;
+  };
 
   networking.networkmanager.enable = true;
 

@@ -7,10 +7,7 @@
 
   networking.hostId = "1a14084a";
 
-  my.memory = {
-    enable = true;
-    ramGiB = 32;
-  };
+  my.zfs.arcMaxGiB = 8;
 
   boot.kernelModules = ["nct6775"];
   # Suppress Rocket Lake CPU M.2 slot (0000:00:06.0) + 990 PRO ASPM AER spam.

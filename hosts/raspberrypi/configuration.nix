@@ -46,10 +46,9 @@
 
   services.journald.settings.Journal.SystemMaxUse = "100M";
 
-  my.memory = {
-    enable = true;
-    ramGiB = 1;
-    zramAlgorithm = "lz4"; # cheap on the Pi 3's weak cores; ratio matters less than latency here
+  zramSwap = {
+    algorithm = "lz4"; # cheap on the Pi 3's weak cores; ratio matters less than latency here
+    memoryPercent = 100;
   };
 
   environment.systemPackages = [
