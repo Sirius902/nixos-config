@@ -35,13 +35,13 @@
 in
   stdenv.mkDerivation (finalAttrs: {
     pname = "dusklight-randomizer";
-    version = "0-unstable-2026-10-28";
+    version = "0-unstable-2026-12-31";
 
     src = fetchFromGitHub {
       owner = "TwilitRealm";
       repo = "dusklight-randomizer";
-      rev = "8d8684c3648e63484685b9edfc8e5c2249921b79";
-      hash = "sha256-hWRB8wMt+N7IZgUvaqm45A2l1QUMP1znnturL6eGqIk=";
+      rev = "5a7ef8431f3e56229cbb248f96c536c650423bab";
+      hash = "sha256-2kNfrOno0fJHRxodTb7xqPEWvI6n9V0GbS2dytWeOXA=";
     };
 
     nativeBuildInputs =
