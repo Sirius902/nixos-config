@@ -19,6 +19,7 @@
   systemd.slices.nix.sliceConfig.AllowedCPUs = "8-15,24-31";
 
   boot.kernelModules = ["nct6683"];
+  boot.extraModprobeConfig = "options amd_3d_vcache x3d_mode=cache";
 
   services.tailscale = {
     useRoutingFeatures = "both";
