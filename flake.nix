@@ -414,7 +414,7 @@
           };
 
         devShells.default = pkgs.mkShell {
-          packages = [pkgs.alejandra pkgs.deadnix pkgs.just mypyPython pkgs.pv pkgs.ruff pkgs.shellcheck pkgs.statix];
+          packages = [pkgs.alejandra pkgs.cargo pkgs.deadnix pkgs.just mypyPython pkgs.pv pkgs.ruff pkgs.rustfmt pkgs.shellcheck pkgs.statix];
         };
       };
     };

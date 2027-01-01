@@ -22,6 +22,7 @@ default:
 fmt:
     {{ NIX }} fmt .
     {{ NIX }} develop --command ruff format .
+    {{ NIX }} develop --command cargo fmt --manifest-path pkgs/savesync/Cargo.toml --all
 
 [group("repo")]
 check *FLAGS:
