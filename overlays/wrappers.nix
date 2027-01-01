@@ -178,9 +178,6 @@ in {
         ++ mapAttrsToList (name: value: ["--set-default" name value]) setDefault
       );
   in
-    # Preserve `pkg.name`: Home Manager retires previous profiles by matching
-    # store paths ending in "home-manager-path", so adding a suffix causes
-    # activation file conflicts.
     forwardAttrs final.wrapForSteam pkg (
       final.runCommandCC pkg.name {
         nativeBuildInputs = [final.makeWrapper];
@@ -206,8 +203,7 @@ in {
           $CC -Os -static -o "$out/bin/.wrap-for-steam" ${shim}
           for exe in ${pkg}/bin/*; do
             name=$(basename "$exe")
-            # Skip non-executable bin/ entries so makeWrapper does not abort on
-            # the merged profile without naming the offending package.
+            # Skip non-executable bin/ entries so makeWrapper does not abort.
             if [ ! -f "$exe" ] || [ ! -x "$exe" ]; then
               ln -s "$exe" "$out/bin/$name"
               continue

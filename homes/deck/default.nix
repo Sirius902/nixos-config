@@ -1,21 +1,40 @@
 {
-  lib,
+  config,
   pkgs,
   ...
 }: {
   imports = [
     ../../modules/home/games
     ../../modules/home/helix.nix
+    ../../modules/home/savesync
+    ../../modules/home/savesync/games.nix
+    ../../modules/home/tailscale-user.nix
     ../../modules/home/zellij
-
-    # Wrap every profile bin/ entry so Steam's runtime cannot break nixpkgs
-    # wrappers. Home Manager leaves home.path's `apply` unset.
-    {options.home.path = lib.mkOption {apply = pkgs.wrapForSteam;};}
   ];
 
   home.username = "deck";
   home.homeDirectory = "/home/deck";
   home.stateVersion = "26.11";
+
+  # Talk to SteamOS's host systemd --user during Home Manager activation rather
+  # than a newer nixpkgs systemctl whose D-Bus expectations may diverge.
+  systemd.user.systemctlPath = "/usr/bin/systemctl";
+
+  my.games = {
+    wrappers = [pkgs.wrapForSteam];
+    packages = [
+      pkgs.openmw
+      pkgs.tes3mp
+    ];
+  };
+  my.tailscaleUser.enable = true;
+  my.savesync = {
+    enable = true;
+    package = pkgs.savesync.override {
+      zenity = pkgs.wrapForSteam pkgs.zenity;
+    };
+    proxy = "socks5h://${config.my.tailscaleUser.socks5Addr}";
+  };
 
   home.packages = [
     pkgs.croc
@@ -25,13 +44,12 @@
     pkgs.noto-fonts
     pkgs.noto-fonts-cjk-sans
     pkgs.noto-fonts-color-emoji
-    pkgs.openmw
-    pkgs.tes3mp
-    (pkgs.discord-canary.override {withMoonlight = true;})
+    (pkgs.wrapForSteam (pkgs.discord-canary.override {withMoonlight = true;}))
   ];
 
   programs.firefox = {
     enable = true;
+    package = pkgs.wrapForSteam pkgs.firefox;
     policies = {
       DisableTelemetry = true;
       DisableFirefoxStudies = true;

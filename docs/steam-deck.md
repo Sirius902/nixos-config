@@ -66,11 +66,30 @@ $ ~/.local/state/nix/profiles/home-manager-<n>-link/activate
   because the wrapper unsets `LD_PRELOAD` (`gameoverlayrenderer.so`). If an app
   copies read-only store files into `$HOME`, run `chmod -R u+w` on that dir.
 
+## User-mode Tailscale
+
+`homes/deck/default.nix` runs rootless `tailscaled` via `systemd --user`
+(`--tun=userspace-networking`), exposing a local SOCKS5 proxy at
+`127.0.0.1:1055` without touching anything outside `/nix/store` and `$HOME`.
+Because there is no root kernel TUN interface, arbitrary games cannot dial
+`100.x.y.z` directly; tools that support SOCKS5 (such as `savesync`) and SSH
+(`ProxyCommand tailscale nc %h %p`) use it transparently.
+
+One-time enrollment after deploying:
+
+```console
+$ systemctl --user status tailscaled
+$ tailscale up
+$ loginctl enable-linger deck   # optional: keep tailscaled up outside active logins
+```
+
 ## Troubleshooting launchers
 
-`wrapForSteam` in `overlays/wrappers.nix` generates the wrappers and documents
-each environment variable. Verify library resolution directly rather than just
-checking startup (Mesa/Vulkan drivers can silently fall back):
+`wrapForSteam` in `overlays/wrappers.nix` wraps Steam-launched GUI apps and
+games (via `my.games.wrappers` in `homes/deck/default.nix`, leaving CLI
+tools and daemons like `nix`, `tailscale`, and `savesync` unwrapped) and
+documents each environment variable. Verify library resolution directly rather
+than just checking startup (Mesa/Vulkan drivers can silently fall back):
 
 ```console
 $ LD_DEBUG=libs ~/.nix-profile/bin/soh 2>&1 | grep libGLX_mesa          # /nix/store/...-mesa-.../lib, never /usr/lib
