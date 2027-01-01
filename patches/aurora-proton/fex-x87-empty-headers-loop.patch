@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris <chris@sirius902.dev>
+Date: Fri, 1 Jan 2027 02:45:00 -0800
+Subject: [PATCH] IR/x87StackOpt: stop recursing when an SCC loop has no headers
+
+AnalyzeAndPlanMultiBlock peels Headers from ineligible SCC loops and
+re-runs FindSCCLoops on the remaining blocks, appending new SCCs to
+WorkLoops. When an unreachable or disconnected x87 SCC has no entry
+points and no predecessors outside the SCC, Headers is empty, so
+Headers.size() != 1 triggers RecurseInnerLoops(), Loop.size() <= 0 is
+false, and FindSCCLoops pushes the identical SCC back onto WorkLoops
+forever until OOM.
+
+Guard Headers.empty() in RecurseInnerLoops() so every recursive step
+strictly shrinks the block set.
+
+Assisted-by: Antigravity (Gemini Neon)
+---
+diff --git a/FEXCore/Source/Interface/IR/Passes/x87StackOptimizationPass.cpp b/FEXCore/Source/Interface/IR/Passes/x87StackOptimizationPass.cpp
+--- a/FEXCore/Source/Interface/IR/Passes/x87StackOptimizationPass.cpp
++++ b/FEXCore/Source/Interface/IR/Passes/x87StackOptimizationPass.cpp
+@@ -2958,7 +2958,7 @@
+     // If this outer loop is ineligible (barrier, multi-header, or non-depth-neutral),
+     // peel off its headers and search for eligible inner loops inside it.
+     auto RecurseInnerLoops = [&]() {
+-      if (Loop.size() <= Headers.size()) {
++      if (Headers.empty() || Loop.size() <= Headers.size()) {
+         return;
+       }
+       fextl::vector<uint8_t> IsHdr(InitialBlockCount, 0);

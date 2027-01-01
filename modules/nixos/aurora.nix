@@ -123,6 +123,9 @@
   # aurora-proton advances past GE-Proton11-9 (fixes the DirectShow MP3 cleanup
   # lock-order deadlock and seek rewind hang;
   # https://github.com/GloriousEggroll/proton-ge-custom/issues/865).
+  #
+  # TODO(Sirius902) Drop the aurora-proton fexWine patch once upstream
+  # aurora-silicon/fex guards Headers.empty() in X87StackOptimizationPass.
   nixpkgs.overlays = lib.mkAfter [
     (final: prev: let
       auroraProtonPin = builtins.fromJSON (builtins.readFile "${inputs.aurora}/pkgs/proton/sources.json");
@@ -222,6 +225,13 @@
         '';
       };
 
+      patchedFexWine = prev.aurora-proton.fexWine.overrideAttrs (old: {
+        patchFlags = ["-p1" "-F0"];
+        patches =
+          (old.patches or [])
+          ++ [../../patches/aurora-proton/fex-x87-empty-headers-loop.patch];
+      });
+
       wrapSteamRun = pkg:
         final.symlinkJoin {
           name = "${pkg.name}-user4k";
@@ -253,7 +263,7 @@
             dontFixup = true;
             preferLocalBuild = true;
             allowSubstitutes = false;
-            nativeBuildInputs = [final.llvmPackages.llvm];
+            nativeBuildInputs = [final.binutils final.llvmPackages.llvm];
 
             installPhase = ''
               runHook preInstall
@@ -282,6 +292,15 @@
                 llvm-readobj --coff-imports "$dll" | grep -E '^[[:space:]]*Name:' | sort -u
               }
 
+              elf_signature() {
+                local so="$1"
+                readelf --wide --file-header "$so" | grep -E 'Class:|Data:|Machine:'
+                echo "--- EXPORTS ---"
+                readelf --wide --dyn-syms "$so" | awk 'NF >= 8 && $5 == "GLOBAL" && $7 != "UND" {print $8}' | sort
+                echo "--- DYNAMIC ---"
+                readelf --wide --dynamic "$so" | grep -E '\((NEEDED|RPATH|RUNPATH)\)' | sed 's/^[^()]*//' | sort
+              }
+
               for arch in aarch64-windows i386-windows x86_64-windows; do
                 orig="${prev.aurora-proton}/files/lib/wine/$arch/winedmo.dll"
                 patched="${patchedWinedmo}/lib/wine/$arch/winedmo.dll"
@@ -292,12 +311,33 @@
                 chmod u+w "$out/files/lib/wine/$arch" "$out/files/lib/wine/$arch/winedmo.dll"
                 install -m444 "$patched" "$out/files/lib/wine/$arch/winedmo.dll"
               done
+
+              for name in libarm64ecfex libwow64fex; do
+                orig_dll="${prev.aurora-proton}/files/lib/wine/aarch64-windows/$name.dll"
+                patched_dll="${patchedFexWine}/lib/wine/aarch64-windows/$name.dll"
+                diff -u <(pe_signature "$orig_dll") <(pe_signature "$patched_dll") || {
+                  echo "PE ABI mismatch for aarch64-windows/$name.dll" >&2
+                  exit 1
+                }
+                chmod u+w "$out/files/lib/wine/aarch64-windows" "$out/files/lib/wine/aarch64-windows/$name.dll"
+                install -m755 "$patched_dll" "$out/files/lib/wine/aarch64-windows/$name.dll"
+
+                orig_so="${prev.aurora-proton}/files/lib/wine/aarch64-unix/$name.so"
+                patched_so="${patchedFexWine}/lib/wine/aarch64-unix/$name.so"
+                diff -u <(elf_signature "$orig_so") <(elf_signature "$patched_so") || {
+                  echo "ELF ABI mismatch for aarch64-unix/$name.so" >&2
+                  exit 1
+                }
+                chmod u+w "$out/files/lib/wine/aarch64-unix" "$out/files/lib/wine/aarch64-unix/$name.so"
+                install -m755 "$patched_so" "$out/files/lib/wine/aarch64-unix/$name.so"
+              done
               runHook postInstall
             '';
 
             passthru =
               (prev.aurora-proton.passthru or {})
               // {
+                fexWine = patchedFexWine;
                 winedmo = patchedWinedmo;
                 unwrapped = prev.aurora-proton;
               };
