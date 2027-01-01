@@ -4,6 +4,7 @@
     ./hardware-configuration.nix
     ../../modules/nixos/profiles/standard.nix
     ../../modules/nixos/microvms
+    ../../modules/nixos/services/savesync-server
     ./vms/anchor.nix
     ./vms/atm10.nix
     ./vms/rl2.nix
@@ -30,6 +31,42 @@
     adminKeys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFm07l4E9MFmWAT3uL4iVuwjVjerF1fSv3GTQwZJKECD chris@hee-ho"
     ];
+  };
+
+  my.savesyncServer = {
+    enable = true;
+    dataDir = "/media/data/srv/savesync";
+    requireMountPoint = "/media/data/srv/savesync";
+    hotplugMount = false;
+    port = 8420;
+    allowedHostLabels = ["hee-ho"];
+    auth.tailscale = {
+      enable = true;
+      allowedUsers = ["Sirius902@github"];
+      allowedNodes = [
+        "sirius-lee"
+        "nixtower"
+        "steamdeck"
+        "tralsebook-v2"
+      ];
+    };
+  };
+
+  services.sanoid = {
+    enable = true;
+    templates.savesync = {
+      frequently = 0;
+      hourly = 0;
+      daily = 14;
+      weekly = 8;
+      monthly = 6;
+      yearly = 0;
+      autosnap = true;
+      autoprune = true;
+    };
+    datasets."data/srv/savesync" = {
+      useTemplate = ["savesync"];
+    };
   };
 
   my.zfs.arcMaxGiB = 6;
