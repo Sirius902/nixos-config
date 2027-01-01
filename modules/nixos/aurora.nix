@@ -4,6 +4,8 @@
   pkgs,
   ...
 }: {
+  imports = [./mic-processing.nix];
+
   aurora = {
     desktop = lib.mkDefault "minimal";
     diag.enable = lib.mkDefault true;
@@ -27,6 +29,12 @@
 
   # protontricks expects x86_64 Proton and SteamLinuxRuntime_sniper paths.
   programs.steam.protontricks.enable = lib.mkIf config.programs.steam.enable (lib.mkOverride 900 false);
+
+  # speakerguardd-v2 locks the speaker driver at quantum 512 and 99-asahi.conf
+  # clamps PipeWire to e-cores (uclamp.max = 128), causing echo-cancel (480)
+  # errors and DeepFilterNet RTF underruns; sgv2.mic.<board> runs Apple's
+  # 3-mic beamforming directly.
+  my.micProcessing.enable = lib.mkOverride 900 false;
 
   # TODO(Sirius902) Drop once upstream aurora-m5-platform-config stops setting
   # HandleLidSwitchDocked=suspend
