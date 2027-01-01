@@ -76,4 +76,7 @@
   });
 
   zsh-helix = pkgs.callPackage ./zsh-helix/package.nix {};
+
+  savesync = pkgs.callPackage ./savesync/package.nix {};
+  savesync-server = pkgs.callPackage ./savesync/server.nix {};
 }
