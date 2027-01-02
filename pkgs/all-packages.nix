@@ -79,4 +79,6 @@
 
   savesync = pkgs.callPackage ./savesync/package.nix {};
   savesync-server = pkgs.callPackage ./savesync/server.nix {};
+
+  airpods-battery = pkgs.callPackage ./airpods-battery/package.nix {};
 }

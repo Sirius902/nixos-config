@@ -22,7 +22,7 @@ default:
 fmt:
     {{ NIX }} fmt .
     {{ NIX }} develop --command ruff format .
-    {{ NIX }} develop --command cargo fmt --manifest-path pkgs/savesync/Cargo.toml --all
+    {{ NIX }} develop --command bash -euo pipefail -c 'cargo fmt --manifest-path pkgs/savesync/Cargo.toml --all && cargo fmt --manifest-path pkgs/airpods-battery/Cargo.toml --all'
 
 [group("repo")]
 check *FLAGS:
