@@ -51,6 +51,7 @@ in {
     systemd.user.services.tailscaled = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       Unit = {
         Description = "Tailscale node agent (rootless userspace networking)";
+        X-SwitchMethod = "restart";
       };
 
       Service = {
