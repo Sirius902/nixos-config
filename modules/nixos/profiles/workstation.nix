@@ -8,7 +8,6 @@
     ./standard.nix
     ../desktop.nix
     ../gaming.nix
-    ../librepods.nix
     ../virtualization.nix
     ../gpu.nix
     ../vfio.nix
@@ -19,7 +18,6 @@
   my.virtualization.enable = true;
 
   my.gpu = lib.mkDefault "amd";
-  my.librepods.enable = lib.mkDefault true;
   my.secureBoot.enable = lib.mkDefault true;
 
   boot.binfmt.emulatedSystems = lib.mkDefault ["aarch64-linux"];
@@ -54,9 +52,7 @@
 
   programs.coolercontrol.enable = true;
 
-  users.users.chris.extraGroups =
-    ["libvirtd"]
-    ++ lib.optional config.my.librepods.enable "librepods";
+  users.users.chris.extraGroups = ["libvirtd"];
 
   environment.systemPackages =
     [
