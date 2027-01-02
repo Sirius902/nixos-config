@@ -160,13 +160,6 @@
           '';
       };
 
-      # TODO(Sirius902) Drop once nixpkgs' rpcs3 installs udev rules with -m644 instead of -D.
-      postInstall =
-        (prevAttrs.postInstall or "")
-        + ''
-          chmod 644 $out/etc/udev/rules.d/*.rules
-        '';
-
       passthru =
         (prevAttrs.passthru or {})
         // {
