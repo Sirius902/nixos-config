@@ -6,6 +6,7 @@
 }: {
   imports = [
     ./standard.nix
+    ../airpods-battery.nix
     ../desktop.nix
     ../gaming.nix
     ../virtualization.nix
@@ -17,6 +18,7 @@
   my.gaming.enable = true;
   my.virtualization.enable = true;
 
+  my.airpodsBattery.enable = lib.mkDefault true;
   my.gpu = lib.mkDefault "amd";
   my.secureBoot.enable = lib.mkDefault true;
 
